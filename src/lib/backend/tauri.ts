@@ -175,6 +175,14 @@ export class TauriBackend implements Backend {
     await take();
   }
 
+  async onCover(handler: (covering: boolean) => void) {
+    await listen<boolean>('tray-cover', (ev) => handler(ev.payload));
+  }
+
+  uncover() {
+    return invoke<void>('tray_hide');
+  }
+
   private dragIcon: string | null = null;
   async dragOut(paths: string[]) {
     // Opened from the menu-bar icon over the whole screen: brausa steps aside for the drop.

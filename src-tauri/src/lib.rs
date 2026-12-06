@@ -1004,6 +1004,18 @@ fn tray_drag_out(app: AppHandle) {
     let _ = app;
 }
 
+/// End covering the screen (the cat at the top of the window): brausa steps aside.
+#[tauri::command]
+fn tray_hide(app: AppHandle) {
+    #[cfg(desktop)]
+    {
+        let h = app.clone();
+        let _ = app.run_on_main_thread(move || tray::hide(&h));
+    }
+    #[cfg(not(desktop))]
+    let _ = app;
+}
+
 /// The program's own icon as an image file (made once, kept in the cache).
 #[tauri::command]
 async fn app_icon(app: AppHandle, program: String) -> Option<String> {
@@ -1156,6 +1168,7 @@ pub fn run() {
             app_icon,
             dock_drops,
             tray_drag_out,
+            tray_hide,
             launch_app,
             reveal,
             libraries,

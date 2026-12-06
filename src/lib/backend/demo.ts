@@ -403,6 +403,10 @@ export class DemoBackend implements Backend {
 
   async onDockDrop() {}
 
+  async onCover() {}
+
+  async uncover() {}
+
   async dragOut() {}
 
   async alive() {}
