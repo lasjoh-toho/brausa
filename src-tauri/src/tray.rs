@@ -22,7 +22,8 @@ pub fn setup<R: Runtime>(app: &tauri::App<R>) -> tauri::Result<()> {
     let menu = Menu::with_items(app, &[&open, &quit])?;
     TrayIconBuilder::with_id("brausa")
         .icon(tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?)
-        .icon_as_template(true)
+        // Not a template: the light screen keeps the black cat the same in light and dark menu bars.
+        .icon_as_template(false)
         .tooltip("brausa")
         .menu(&menu)
         .show_menu_on_left_click(false)
