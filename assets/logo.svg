@@ -1,14 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#cfe4ff"/><stop offset="1" stop-color="#5b8cff"/>
-    </linearGradient>
-    <clipPath id="r"><rect x="64" y="64" width="896" height="896" rx="200"/></clipPath>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fb3ff"/><stop offset="1" stop-color="#4f7ff0"/></linearGradient>
+    <linearGradient id="scr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef3ff"/><stop offset="1" stop-color="#c9d8ff"/></linearGradient>
+    <clipPath id="screen"><rect x="190" y="230" width="644" height="470" rx="46"/></clipPath>
   </defs>
-  <g clip-path="url(#r)">
-    <rect width="1024" height="1024" fill="url(#sky)"/>
-    <circle cx="640" cy="360" r="120" fill="#fff" opacity=".9"/>
-    <path d="M0 700 L220 520 L380 640 L560 470 L760 640 L1024 520 V1024 H0Z" fill="#2f6bff" opacity=".75"/>
-    <path d="M0 820 L260 690 L470 790 L700 660 L1024 780 V1024 H0Z" fill="#1c2b5a"/>
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#bg)"/>
+  <!-- monitor -->
+  <rect x="170" y="210" width="684" height="510" rx="62" fill="#1f2633"/>
+  <rect x="190" y="230" width="644" height="470" rx="46" fill="url(#scr)"/>
+  <path d="M440 720h144l18 96H422z" fill="#1f2633"/>
+  <rect x="360" y="800" width="304" height="36" rx="18" fill="#1f2633"/>
+  <!-- cat inside the screen, leaning out over the bottom edge -->
+  <g clip-path="url(#screen)">
+    <path d="M322 720 C312 560 340 480 380 432 L356 286 L470 372 C498 364 526 364 554 372 L668 286 L644 432 C684 480 712 560 702 720 Z" fill="#14161c"/>
+    <!-- inner ears -->
+    <path d="M378 318 L452 376 L394 410 Z" fill="#3a3f4d"/>
+    <path d="M646 318 L572 376 L630 410 Z" fill="#3a3f4d"/>
   </g>
+  <!-- eyes -->
+  <path d="M398 530c28-52 92-52 120 0-28 46-92 46-120 0z" fill="#f5d547"/>
+  <path d="M506 530c28-52 92-52 120 0-28 46-92 46-120 0z" fill="#f5d547"/>
+  <ellipse cx="458" cy="530" rx="11" ry="30" fill="#14161c"/>
+  <ellipse cx="566" cy="530" rx="11" ry="30" fill="#14161c"/>
+  <circle cx="468" cy="514" r="7" fill="#fff"/>
+  <circle cx="576" cy="514" r="7" fill="#fff"/>
+  <!-- nose -->
+  <path d="M498 592h28l-14 14z" fill="#e48ca0"/>
+  <!-- paws over the screen's bottom edge -->
+  <ellipse cx="396" cy="712" rx="66" ry="40" fill="#14161c"/>
+  <ellipse cx="628" cy="712" rx="66" ry="40" fill="#14161c"/>
+  <path d="M376 700v26M404 700v26M608 700v26M636 700v26" stroke="#3a3f4d" stroke-width="7" stroke-linecap="round"/>
 </svg>
