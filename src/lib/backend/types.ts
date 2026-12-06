@@ -272,6 +272,10 @@ export interface Backend {
   onDockDrop(handler: (paths: string[]) => void): Promise<void>;
   /** Hand files to the system's drag & drop (out of the window, to Finder/Explorer or another app). */
   dragOut(paths: string[]): Promise<void>;
+  /** brausa covers the screen (opened from the menu-bar icon) or not any more. */
+  onCover(handler: (covering: boolean) => void): Promise<void>;
+  /** End covering the screen: brausa steps aside. */
+  uncover(): Promise<void>;
   /** Heartbeat for the core's watchdog: the interface responds and shows `view`. */
   alive(view: string): Promise<void>;
   /** The view that hung last time (then start in a plain view), reported once. */

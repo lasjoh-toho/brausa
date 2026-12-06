@@ -142,7 +142,7 @@ class DragController {
 
     const move = (ev: PointerEvent) => {
       // Out of the window: hand the files to the system, so they can go to Finder/Explorer or another app.
-      if (this.active && !opts.data && outside(ev)) return dragOut();
+      if (this.active && !opts.data && (outside(ev) || overCoverExit(ev))) return dragOut();
       if (!this.active) {
         if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < THRESHOLD) return;
         const items = getItems();
@@ -178,6 +178,8 @@ class DragController {
       else if (this.active) this.copy = isCopyKey(ev);
     };
 
+    // The cat at the top of the window while brausa covers the screen: files dragged onto it leave with brausa stepping aside.
+    const overCoverExit = (ev: MouseEvent) => !!document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-cover-exit]');
     const outside = (ev: MouseEvent) => ev.clientX <= 0 || ev.clientY <= 0 || ev.clientX >= window.innerWidth - 1 || ev.clientY >= window.innerHeight - 1;
     const dragOut = () => {
       const paths = this.items.filter((i) => !inArchive(i.path)).map((i) => i.path);

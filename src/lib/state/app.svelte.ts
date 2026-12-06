@@ -421,6 +421,8 @@ class AppState {
   );
   /** Entries shown outside the main list (the windows of the Leinwand), so selection and context menu find them too. */
   shownElsewhere = $state.raw<Entry[]>([]);
+  /** brausa covers the screen, opened from the menu-bar icon (a cat at the top ends it). */
+  covering = $state(false);
   selectedEntries = $derived.by(() => {
     const seen = new Set<string>();
     const out: Entry[] = [];
@@ -454,6 +456,7 @@ class AppState {
     if (this.project) await this.refresh();
     await this.backend.onIndexReport((r) => this.onIndexReport(r));
     await this.backend.onOsDrag((e) => void this.onOsDrag(e));
+    void this.backend.onCover((c) => (this.covering = c));
     // Files dropped on the Dock icon go to the Ablage.
     void this.backend.onDockDrop(async (paths) => {
       const items = await this.backend.entries(paths).catch(() => []);
