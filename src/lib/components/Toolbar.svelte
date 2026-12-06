@@ -10,6 +10,8 @@
   import { web } from '../state/web.svelte';
   import { board } from '../state/board.svelte';
   import { t } from '../i18n/index.svelte';
+  import { leinwandRecent } from '../state/leinwand-recent.svelte';
+  import RecentLeinwand from './RecentLeinwand.svelte';
 
   let { accent = null }: { accent?: { color: string; light: boolean } | null } = $props();
 
@@ -42,6 +44,31 @@
   }
   function outside(e: PointerEvent) {
     if (sortMenu && !(e.target as HTMLElement).closest('.sort-menu, .sort-btn')) sortMenu = null;
+  }
+
+  /** A long click (or right click) on the Leinwand button: the last Leinwand views drop down below the bar. */
+  let pressTimer: ReturnType<typeof setTimeout> | null = null;
+  let longPressed = false;
+  function showRecent(el: HTMLElement) {
+    const r = el.getBoundingClientRect();
+    leinwandRecent.menu = { x: Math.max(8, Math.min(r.left - 140, window.innerWidth - 340)), y: r.bottom + 8 };
+  }
+  function pressDown(e: PointerEvent, id: ViewMode) {
+    longPressed = false;
+    if (id !== 'leinwand' || e.button !== 0) return;
+    const el = e.currentTarget as HTMLElement;
+    pressTimer = setTimeout(() => {
+      longPressed = true;
+      showRecent(el);
+    }, 450);
+  }
+  function pressEnd() {
+    if (pressTimer) clearTimeout(pressTimer);
+    pressTimer = null;
+  }
+  function pickView(id: ViewMode) {
+    if (longPressed) return void (longPressed = false);
+    app.setView(id);
   }
 
   let searchEl: HTMLInputElement;
@@ -77,6 +104,8 @@
 </script>
 
 <svelte:window onpointerdown={outside} onkeydown={(ev) => sortMenu && ev.key === 'Escape' && (sortMenu = null)} />
+
+<RecentLeinwand />
 
 {#if sortMenu}
   <div class="sort-menu" style:left="{sortMenu.x}px" style:top="{sortMenu.y}px" role="menu">
@@ -157,7 +186,19 @@
 
   <div class="seg" role="tablist">
     {#each views as v (v.id)}
-      <button class="btn" class:on={app.view === v.id} onclick={() => app.setView(v.id)} title={t(`toolbar.view.${v.id}`)} role="tab" aria-selected={app.view === v.id}>
+      <button
+        class="btn"
+        class:on={app.view === v.id}
+        onclick={() => pickView(v.id)}
+        onpointerdown={(e) => pressDown(e, v.id)}
+        onpointerup={pressEnd}
+        onpointerleave={pressEnd}
+        oncontextmenu={(e) => v.id === 'leinwand' && (e.preventDefault(), showRecent(e.currentTarget as HTMLElement))}
+        data-recent-lw={v.id === 'leinwand' ? '' : undefined}
+        title={v.id === 'leinwand' ? t('toolbar.view.leinwand') + '\n' + t('leinwand.recentHint') : t(`toolbar.view.${v.id}`)}
+        role="tab"
+        aria-selected={app.view === v.id}
+      >
         <Icon name={v.icon} size={15} />
       </button>
     {/each}
@@ -323,7 +364,7 @@
     height: var(--toolbar-h);
     padding: 0 12px;
     border-bottom: 1px solid var(--line);
-    background: var(--bg);
+    background: var(--band-bar);
     transition:
       background 0.35s,
       border-color 0.35s,

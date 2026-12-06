@@ -1,79 +1,95 @@
 <script lang="ts">
-  /** Tabs at the top of the main window: "Dateien" and the user's program tabs. Programs dropped on a tab become aliases there. */
+  /**
+   * The launcher under the toolbar: one stack per function, the user's own stacks
+   * and "all programs". Each stack shows the icons it holds, fanned like a deck,
+   * with a large caption. A click spreads it over the work area; programs dropped
+   * on an own stack become aliases there, on a function stack they get that function.
+   */
   import { app } from '../state/app.svelte';
+  import { apps } from '../state/apps.svelte';
   import { drag } from '../state/drag.svelte';
   import { launcher } from '../state/launcher.svelte';
+  import { stacksOf } from '../core/launcher';
+  import AppIcon from './AppIcon.svelte';
   import Icon from './Icon.svelte';
   import { t } from '../i18n/index.svelte';
 
-  let editing = $state<string | null>(null);
-  let name = $state('');
+  $effect(() => {
+    void apps.load();
+  });
 
-  function add() {
+  const stacks = $derived(
+    stacksOf(
+      apps.categories.map((c) => ({ key: c, label: apps.label(c), items: apps.inCategory(c) })),
+      launcher.tabs,
+      { label: t('apps.all'), items: apps.list }
+    )
+  );
+
+  function add(e: MouseEvent) {
     const id = launcher.addTab();
-    launcher.show(id);
-    edit(id);
+    launcher.show('tab:' + id, e.currentTarget as HTMLElement);
   }
 
-  function edit(id: string) {
-    editing = id;
-    name = launcher.tabs.find((x) => x.id === id)?.name ?? '';
+  function hit(kind: string, key: string) {
+    return drag.active && drag.hit?.kind === kind && drag.hit.key === key;
   }
 
-  function commit() {
-    if (editing) launcher.renameTab(editing, name);
-    editing = null;
+  function openFolder() {
+    const f = apps.folders[0];
+    if (f) {
+      launcher.spread = null;
+      void app.navigate(f);
+    }
   }
 
-  function hit(id: string) {
-    return drag.active && drag.hit?.kind === 'apptab' && drag.hit.key === id;
+  /** Turn the vertical wheel into sideways scrolling. */
+  function wheel(e: WheelEvent) {
+    const el = e.currentTarget as HTMLElement;
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      el.scrollLeft += e.deltaY;
+      e.preventDefault();
+    }
   }
 </script>
 
-<nav class="tabs" class:bare={!app.sidebarOpen} data-tauri-drag-region>
-  <button class="tab" class:on={launcher.active === null} title={t('launcher.filesHint')} onclick={() => launcher.show(null)}>
-    <Icon name="folder" size={13} />{t('launcher.files')}
-  </button>
-  {#each launcher.tabs as tab (tab.id)}
-    <div
-      class="tab"
-      class:on={launcher.active === tab.id}
-      class:hit={hit(tab.id)}
-      role="tab"
-      tabindex="0"
-      aria-selected={launcher.active === tab.id}
-      title={t('launcher.renameHint')}
-      data-drop="apptab"
-      data-key={tab.id}
-      onclick={() => launcher.show(tab.id)}
-      onkeydown={(e) => e.key === 'Enter' && launcher.show(tab.id)}
-      ondblclick={() => edit(tab.id)}
+<nav class="strip" aria-label={t('apps.title')} onwheel={wheel}>
+  {#if apps.loading && !apps.loaded}<span class="note">{t('apps.loading')}</span>{/if}
+  {#each stacks as s (s.key)}
+    {@const own = s.key.startsWith('tab:')}
+    {@const id = own ? s.key.slice(4) : s.key.startsWith('cat:') ? s.key.slice(4) : ''}
+    <button
+      class="stack"
+      class:on={launcher.spread === s.key}
+      class:own
+      class:hit={own ? hit('apptab', id) : hit('appcat', id)}
+      data-drop={own ? 'apptab' : s.key.startsWith('cat:') ? 'appcat' : undefined}
+      data-key={id}
+      title={own ? t('launcher.ownHint') : t('launcher.stackHint')}
+      onclick={(e) => launcher.show(s.key, e.currentTarget)}
     >
-      <Icon name="grid" size={12} />
-      {#if editing === tab.id}
-        <!-- svelte-ignore a11y_autofocus -->
-        <input
-          bind:value={name}
-          autofocus
-          onfocus={(e) => (e.currentTarget as HTMLInputElement).select()}
-          onkeydown={(e) => (e.key === 'Enter' ? commit() : e.key === 'Escape' && (editing = null))}
-          onblur={commit}
-        />
-      {:else}
-        <span class="name">{tab.name}</span>
-        <span class="n">{tab.aliases.length}</span>
-        <button
-          class="x"
-          title={t('launcher.removeTab')}
-          onclick={(e) => {
-            e.stopPropagation();
-            void launcher.removeTab(tab.id);
-          }}><Icon name="x" size={10} /></button
-        >
-      {/if}
-    </div>
+      <span class="deck" class:empty={!s.items.length}>
+        {#each s.items.slice(0, 4) as a, i (a.path)}
+          <span class="card" style:--i={i} style:--n={Math.min(4, s.items.length)}>
+            <AppIcon path={a.path} name={a.name} size={40} cat={s.key.startsWith('cat:') ? id : undefined} />
+          </span>
+        {:else}
+          <span class="card ghost"><Icon name="plus" size={18} /></span>
+        {/each}
+      </span>
+      <span class="cap">{s.label}</span>
+      <span class="n">{s.items.length}</span>
+    </button>
   {/each}
-  <button class="plus" title={t('launcher.addTab')} onclick={add}><Icon name="plus" size={13} /></button>
+  <button class="stack add" title={t('launcher.addTab')} onclick={add}>
+    <span class="deck empty"><span class="card ghost"><Icon name="plus" size={20} /></span></span>
+    <span class="cap">{t('launcher.newStack')}</span>
+  </button>
+  <span class="tools">
+    {#if apps.folders.length}<button class="tool" title={t('apps.openFolder')} onclick={openFolder}><Icon name="folder" size={14} /></button>{/if}
+    <button class="tool" title={t('apps.reload')} onclick={() => apps.load(true)}><Icon name="sync" size={14} /></button>
+    <button class="tool" title={t('launcher.hide')} onclick={() => launcher.toggle(false)}><Icon name="x" size={14} /></button>
+  </span>
 </nav>
 
 {#if launcher.pending}
@@ -92,136 +108,147 @@
 {/if}
 
 <style>
-  .tabs {
+  .strip {
+    position: relative;
+    z-index: 25;
     flex: none;
     display: flex;
-    align-items: flex-end;
-    gap: 2px;
-    height: 34px;
-    padding: 0 10px;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 10px 14px 8px;
     border-bottom: 1px solid var(--line);
-    background: var(--bg-sunken);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--band-launch) 100%, transparent), color-mix(in srgb, var(--band-launch) 92%, var(--bg-sunken)));
     overflow-x: auto;
     scrollbar-width: none;
   }
-  :global(:root[data-platform='mac']) .tabs.bare {
-    padding-left: 78px;
-  }
-  .tab {
-    flex: none;
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    height: 28px;
-    max-width: 220px;
+  .note {
+    align-self: center;
     padding: 0 10px;
-    border: 1px solid transparent;
-    border-bottom: 0;
-    border-radius: 8px 8px 0 0;
-    color: var(--fg-muted);
-    font-size: 12.5px;
-    cursor: default;
-    user-select: none;
+    color: var(--fg-faint);
   }
-  .tab:hover {
+  .stack {
+    position: relative;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 122px;
+    padding: 6px 4px 6px;
+    border-radius: 14px;
     color: var(--fg);
   }
-  .tab.on {
-    background: var(--bg);
-    border-color: var(--line);
-    color: var(--fg);
-    margin-bottom: -1px;
-    height: 29px;
+  .stack:hover {
+    background: color-mix(in srgb, var(--bg-sunken) 80%, transparent);
   }
-  .tab.hit {
+  .stack.on {
     background: var(--accent-soft);
-    color: var(--accent);
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent);
   }
-  .name {
-    white-space: nowrap;
+  .stack.hit {
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+  .deck {
+    position: relative;
+    width: 84px;
+    height: 52px;
+  }
+  /* Fanned like a deck of cards; wider on hover. */
+  .card {
+    position: absolute;
+    left: 50%;
+    top: 4px;
+    width: 40px;
+    height: 40px;
+    margin-left: -20px;
+    transform: translateX(calc((var(--i) - (var(--n) - 1) / 2) * 11px)) rotate(calc((var(--i) - (var(--n) - 1) / 2) * 7deg));
+    transform-origin: 50% 120%;
+    transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .stack:hover .card,
+  .stack.on .card {
+    transform: translateX(calc((var(--i) - (var(--n) - 1) / 2) * 16px)) translateY(-2px) rotate(calc((var(--i) - (var(--n) - 1) / 2) * 11deg));
+  }
+  .card.ghost {
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    border: 1.5px dashed var(--fg-faint);
+    color: var(--fg-faint);
+    transform: none;
+  }
+  .cap {
+    max-width: 100%;
+    margin-top: 4px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .stack.own .cap {
+    color: var(--accent);
   }
   .n {
-    font-size: 10.5px;
+    font-size: 11px;
     color: var(--fg-faint);
   }
-  .x {
-    display: none;
-    place-items: center;
-    width: 16px;
-    height: 16px;
-    border-radius: 4px;
+  .stack.add .cap {
     color: var(--fg-faint);
+    font-weight: 500;
   }
-  .tab:hover .x {
-    display: grid;
+  .tools {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-left: auto;
+    padding-left: 8px;
   }
-  .tab:hover .n {
-    display: none;
-  }
-  .x:hover {
-    background: var(--bg-sunken);
-    color: var(--fg);
-  }
-  input {
-    width: 120px;
-    padding: 2px 4px;
-    border: 1px solid var(--accent);
-    border-radius: 4px;
-    background: var(--bg-elev);
-    color: var(--fg);
-    font: inherit;
-    outline: none;
-  }
-  .plus {
-    flex: none;
-    align-self: center;
+  .tool {
     display: grid;
     place-items: center;
-    width: 24px;
+    width: 26px;
     height: 24px;
     border-radius: 6px;
-    color: var(--fg-muted);
+    color: var(--fg-faint);
   }
-  .plus:hover {
-    background: var(--bg);
+  .tool:hover {
+    background: var(--bg-sunken);
     color: var(--fg);
   }
   .scrim {
     position: fixed;
     inset: 0;
     z-index: 90;
-    background: rgba(0, 0, 0, 0.3);
+    background: rgba(0, 0, 0, 0.25);
   }
   .ask {
     position: fixed;
-    z-index: 91;
+    top: 30%;
     left: 50%;
-    top: 22%;
-    transform: translateX(-50%);
-    width: min(420px, calc(100vw - 32px));
+    z-index: 91;
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 18px;
+    gap: 6px;
+    width: 360px;
+    padding: 16px;
     border-radius: 12px;
-    border: 1px solid var(--line);
     background: var(--bg-elev);
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+    box-shadow: var(--shadow);
+    transform: translateX(-50%);
   }
   .ask h3 {
-    margin: 0;
+    margin: 0 0 4px;
     font-size: 15px;
   }
   .ask p {
-    margin: 0 0 6px;
+    margin: 0 0 8px;
     color: var(--fg-muted);
   }
-  .ask .btn {
-    justify-content: center;
+  .btn.primary {
+    background: var(--accent);
+    color: #fff;
   }
 </style>

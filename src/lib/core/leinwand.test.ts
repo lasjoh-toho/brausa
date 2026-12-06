@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { closeWin, edge, fit, layout, toggleWin, winHeight, zoomAt, WIN, type Box, type OpenWin } from './leinwand';
+import { chainToWins, closeWin, edge, fit, layout, toggleWin, winHeight, zoomAt, WIN, type Box, type OpenWin } from './leinwand';
 
 const wins: OpenWin[] = [
   { path: '/a', parent: null },
@@ -56,6 +56,30 @@ describe('leinwand layout', () => {
     expect(overlaps(boxes(p))).toBe(false);
   });
 
+  it('right: a child opens level with its row, the next just below the last window', () => {
+    const p = layout(wins, 'right', size, rowOf);
+    // /a/x is row 0 of /a: its title sits at that row's height.
+    const rowY = WIN.header + WIN.cols + WIN.row / 2 - WIN.header / 2;
+    expect(p.get('/a/x')!.y).toBeCloseTo(rowY);
+    // /a/y (row 3) would overlap /a/x: it goes right below it, not further.
+    expect(p.get('/a/y')!.y).toBeCloseTo(p.get('/a/x')!.y + 200 + WIN.gapY);
+  });
+
+  it('right: children keep the order of their rows, so lines do not cross', () => {
+    const many: OpenWin[] = [{ path: '/r', parent: null }, ...[5, 1, 3, 0].map((r) => ({ path: '/r/' + r, parent: '/r' }))];
+    const p = layout(many, 'right', size, (w) => Number(w.path.split('/')[2] ?? 0));
+    const ys = [0, 1, 3, 5].map((r) => p.get('/r/' + r)!.y);
+    expect([...ys].sort((a, b) => a - b)).toEqual(ys);
+    expect(overlaps(boxes(p))).toBe(false);
+  });
+
+  it('a window moved by hand stays; what opens from it opens next to it', () => {
+    const p = layout(wins, 'right', size, rowOf, { '/a/x': { x: 2000, y: 900 } });
+    expect(p.get('/a/x')).toEqual({ x: 2000, y: 900 });
+    expect(p.get('/a/x/deep')!.x).toBe(2000 + 400 + WIN.gapX);
+    expect(p.get('/a/x/deep')!.y).toBeGreaterThan(900);
+  });
+
   it('a window whose parent is not open counts as a root', () => {
     const p = layout([{ path: '/b', parent: '/gone' }], 'right', size);
     expect(p.get('/b')).toEqual({ x: 0, y: 0 });
@@ -110,5 +134,17 @@ describe('leinwand lines and view', () => {
     expect(v.z).toBeCloseTo(0.5);
     expect(v.x).toBeCloseTo(20);
     expect(v.y).toBeCloseTo(20);
+  });
+});
+
+describe('column chain to leinwand', () => {
+  it('opens the chain as windows from each other and keeps the others', () => {
+    const w = chainToWins('/r', ['/r/a', '/r/a/b'], [{ path: '/r', parent: null }, { path: '/r/z', parent: '/r' }, { path: '/r/a', parent: '/r' }]);
+    expect(w).toEqual([
+      { path: '/r', parent: null },
+      { path: '/r/a', parent: '/r' },
+      { path: '/r/a/b', parent: '/r/a' },
+      { path: '/r/z', parent: '/r' }
+    ]);
   });
 });

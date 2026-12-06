@@ -401,6 +401,8 @@ export class DemoBackend implements Backend {
 
   async onOsDrag() {}
 
+  async onDockDrop() {}
+
   async dragOut() {}
 
   async alive() {}
@@ -458,6 +460,11 @@ export class DemoBackend implements Backend {
 
   async appFolders() {
     return ['/Applications'];
+  }
+
+  async appIcon() {
+    // The demo has no real programs: brausa draws their icons.
+    return null;
   }
 
   async launchApp(program: string, paths: string[]) {

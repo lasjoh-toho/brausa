@@ -15,6 +15,8 @@ mod meta;
 mod projects;
 mod web;
 mod sizes;
+#[cfg(desktop)]
+mod tray;
 
 use fsops::{Entry, Mode, TransferResult};
 use library::{LibraryInfo, Registry, Report};
@@ -977,6 +979,38 @@ async fn apps() -> CmdResult<Vec<apps::AppInfo>> {
     Ok(apps::list())
 }
 
+/// Files dropped on the Dock icon before the interface was ready.
+static DOCK_DROPS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// Files dropped on brausa's Dock icon that the interface has not taken yet (they go to the Ablage).
+#[tauri::command]
+fn dock_drops() -> Vec<String> {
+    std::mem::take(&mut *DOCK_DROPS.lock().unwrap_or_else(|e| e.into_inner()))
+}
+
+/// Files are dragged out of brausa while it covers the screen (opened from the menu-bar icon):
+/// it steps aside so they can be dropped where they belong.
+#[tauri::command]
+fn tray_drag_out(app: AppHandle) {
+    #[cfg(desktop)]
+    if tray::covering() {
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(120));
+            let h = app.clone();
+            let _ = app.run_on_main_thread(move || tray::hide(&h));
+        });
+    }
+    #[cfg(not(desktop))]
+    let _ = app;
+}
+
+/// The program's own icon as an image file (made once, kept in the cache).
+#[tauri::command]
+async fn app_icon(app: AppHandle, program: String) -> Option<String> {
+    let cache = app.path().app_cache_dir().ok()?.join("app-icons");
+    tauri::async_runtime::spawn_blocking(move || apps::icon(Path::new(&program), &cache).map(|p| p.to_string_lossy().to_string())).await.ok().flatten()
+}
+
 /// The folders programs live in.
 #[tauri::command]
 fn app_folders() -> Vec<String> {
@@ -1064,6 +1098,11 @@ pub fn run() {
             )?;
             #[cfg(target_os = "linux")]
             web::prepare_window(&window)?;
+            // The icon in the menu bar / tray: opens brausa over the screen and puts it away.
+            #[cfg(desktop)]
+            if let Err(e) = tray::setup(app) {
+                eprintln!("brausa: no tray icon: {e}");
+            }
             let dir = app.path().app_data_dir()?;
             let reg = Registry::open(&dir)?;
             // Folders that were projects before projects became free collections.
@@ -1114,6 +1153,9 @@ pub fn run() {
             open_default,
             apps,
             app_folders,
+            app_icon,
+            dock_drops,
+            tray_drag_out,
             launch_app,
             reveal,
             libraries,
@@ -1186,6 +1228,17 @@ pub fn run() {
             tw_resolve_overlay,
             tw_plugins
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running brausa");
+        .build(tauri::generate_context!())
+        .expect("error while running brausa")
+        .run(|_app, _ev| {
+            // Files dropped on the Dock icon (or opened with brausa from Finder): into the Ablage.
+            #[cfg(any(target_os = "macos", target_os = "ios"))]
+            if let tauri::RunEvent::Opened { urls } = _ev {
+                let paths: Vec<String> = urls.iter().filter_map(|u| u.to_file_path().ok()).map(|p| p.to_string_lossy().to_string()).collect();
+                if !paths.is_empty() {
+                    DOCK_DROPS.lock().unwrap_or_else(|e| e.into_inner()).extend(paths.iter().cloned());
+                    let _ = _app.emit("dock-drop", ());
+                }
+            }
+        });
 }

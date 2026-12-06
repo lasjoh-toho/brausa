@@ -20,8 +20,9 @@ import type { NoteCard } from '../core/map';
 import { t } from '../i18n/index.svelte';
 import { PROGRAM_EXT, programName, type Alias } from '../core/launcher';
 import { launcher } from './launcher.svelte';
+import { apps } from './apps.svelte';
 
-export type DropKind = 'folder' | 'crumb' | 'tray' | 'canvas' | 'column' | 'grid-trigger' | 'grid-cell' | 'grid-up' | 'board' | 'project' | 'notes' | 'kanban' | 'wiki' | 'places' | 'apptab' | 'appalias';
+export type DropKind = 'folder' | 'crumb' | 'tray' | 'canvas' | 'column' | 'grid-trigger' | 'grid-cell' | 'grid-up' | 'board' | 'project' | 'notes' | 'kanban' | 'wiki' | 'places' | 'apptab' | 'appalias' | 'appcat' | 'lwfloor';
 
 /** The project map handles its own drops (where on which card), see ProjectMap.svelte. */
 export type BoardDrop = (items: Entry[], x: number, y: number, data?: unknown) => void | Promise<void>;
@@ -70,6 +71,8 @@ class DragController {
   /** Set by the project map while hovering it: what a drop would do. */
   boardHint = $state('');
   onBoardDrop: BoardDrop | null = null;
+  /** Set by the Leinwand: files dropped on its empty surface become a floating stash there. */
+  onFloorDrop: BoardDrop | null = null;
   data = $state<unknown>(undefined);
   accepts: DropKind[] | null = null;
   title = $state('');
@@ -108,6 +111,10 @@ class DragController {
         return t('launcher.dropOnTab', { tab: launcher.tabs.find((x) => x.id === h.key)?.name ?? '' });
       case 'appalias':
         return (this.data as { alias?: unknown } | undefined)?.alias ? '' : t('launcher.openIn', { app: programName(h.path ?? '') });
+      case 'appcat':
+        return t('launcher.toFunction', { name: apps.label(h.key ?? '') });
+      case 'lwfloor':
+        return t('leinwand.toStash');
       case 'kanban':
         return t('drag.toColumn', { name: h.key ?? '' });
       case 'grid-trigger':
@@ -161,6 +168,7 @@ class DragController {
       end();
       if (wasActive) {
         if (snap.hit?.kind === 'board') void this.onBoardDrop?.(snap.items, ev.clientX, ev.clientY, snap.data);
+        else if (snap.hit?.kind === 'lwfloor') void this.onFloorDrop?.(snap.items, ev.clientX, ev.clientY, snap.data);
         else if (snap.hit) void performDrop(snap.hit, snap.items, snap.source, snap.copy, snap.data);
       } else onClick?.(ev);
     };
@@ -224,6 +232,7 @@ class DragController {
     const hit = this.hit;
     this.reset();
     if (hit?.kind === 'board') await this.onBoardDrop?.(items, x, y);
+    else if (hit?.kind === 'lwfloor') await this.onFloorDrop?.(items, x, y);
     else if (hit) await performDrop(hit, items, 'external', false);
   }
 
@@ -542,8 +551,10 @@ export async function performDrop(h: DropHit, items: Entry[], source: string, co
       case 'apptab':
       case 'appalias': {
         const d = data as { alias?: Alias; fromTab?: string } | undefined;
-        const tab = h.key!;
-        if (h.kind === 'appalias' && d?.alias && d.fromTab === tab) {
+        const tab = h.key ?? '';
+        if (h.kind === 'appalias' && d?.alias && !tab) {
+          // An icon onto another in a function's stack: nothing to do.
+        } else if (h.kind === 'appalias' && d?.alias && d.fromTab === tab) {
           // Reordering within a tab: in front of the alias dropped on.
           const at = launcher.tabs.find((x) => x.id === tab)?.aliases.findIndex((a) => a.path === h.path) ?? -1;
           if (at >= 0) launcher.place(tab, d.alias, at);
@@ -561,6 +572,20 @@ export async function performDrop(h: DropHit, items: Entry[], source: string, co
         }
         break;
       }
+      case 'appcat': {
+        // A program onto a function's stack: it gets that function too.
+        const d = data as { alias?: Alias } | undefined;
+        const progs = d?.alias ? [d.alias] : items.filter((i) => PROGRAM_EXT.has(i.ext.toLowerCase())).map((p) => ({ path: p.path, name: programName(p.path) }));
+        for (const p of progs) {
+          const a = apps.list.find((x) => x.path === p.path);
+          if (a && !apps.categoriesOf(a).includes(h.key!)) apps.toggleCategory(a, h.key!);
+        }
+        if (progs.length) app.toast(t('launcher.gotFunction', { app: progs.map((p) => p.name).join(', '), name: apps.label(h.key!) }));
+        break;
+      }
+      case 'lwfloor':
+        // Handled by the Leinwand itself (see onFloorDrop).
+        break;
       case 'grid-trigger':
         break;
     }

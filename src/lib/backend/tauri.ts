@@ -166,8 +166,19 @@ export class TauriBackend implements Backend {
     });
   }
 
+  async onDockDrop(handler: (paths: string[]) => void) {
+    const take = () =>
+      invoke<string[]>('dock_drops')
+        .then((p) => p.length && handler(p))
+        .catch(() => {});
+    await listen('dock-drop', take);
+    await take();
+  }
+
   private dragIcon: string | null = null;
   async dragOut(paths: string[]) {
+    // Opened from the menu-bar icon over the whole screen: brausa steps aside for the drop.
+    void invoke('tray_drag_out').catch(() => {});
     const { startDrag } = await import('@crabnebula/tauri-plugin-drag');
     this.dragIcon ??= await invoke<string>('drag_icon');
     await startDrag({ item: paths, icon: this.dragIcon, mode: 'copy' }).catch(() => {});
@@ -203,6 +214,11 @@ export class TauriBackend implements Backend {
 
   appFolders() {
     return invoke<string[]>('app_folders');
+  }
+
+  async appIcon(program: string) {
+    const p = await invoke<string | null>('app_icon', { program }).catch(() => null);
+    return p ? convertFileSrc(p) : null;
   }
 
   launchApp(program: string, paths: string[]) {

@@ -141,10 +141,11 @@
 <div class="app">
   {#if app.sidebarOpen && !app.presenting}<Sidebar />{/if}
   <main>
-    {#if !app.presenting}<LauncherBar />{/if}
-    {#if !app.presenting && !launcher.activeTab}<Toolbar bind:this={toolbar} {accent} />{/if}
+    {#if !app.presenting}<Toolbar bind:this={toolbar} {accent} />{/if}
+    {#if !app.presenting && launcher.open}<LauncherBar />{/if}
     <div class="work">
-      {#if launcher.activeTab && !app.presenting}<Launcher tab={launcher.activeTab} />{:else if app.view === 'board'}<ProjectBoard />{:else if app.view === 'leinwand' && !app.dupes}<Leinwand />{:else}<Canvas />{/if}
+      {#if app.view === 'board'}<ProjectBoard />{:else if app.view === 'leinwand' && !app.dupes}<Leinwand />{:else}<Canvas />{/if}
+      {#if launcher.open && launcher.spread && !app.presenting}<Launcher stack={launcher.spread} />{/if}
       {#if app.pane && app.view !== 'board'}<SidePane />{/if}
       {#if web.open}<WebPane />{/if}
     </div>
@@ -185,6 +186,7 @@
     flex-direction: column;
   }
   .work {
+    position: relative;
     flex: 1;
     min-height: 0;
     display: flex;

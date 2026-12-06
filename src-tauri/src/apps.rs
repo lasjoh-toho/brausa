@@ -431,6 +431,145 @@ fn split_exec(s: &str) -> Vec<String> {
     out
 }
 
+/// The program's own icon as a PNG (or SVG) file, made once and kept in `cache`.
+/// None: no icon found (brausa then draws one).
+/// - macOS: the bundle's `.icns` (CFBundleIconFile), turned into PNG with `sips`.
+/// - Linux: the desktop file's `Icon`, looked up in the icon themes and pixmaps.
+/// - Windows: the icon Windows shows for the shortcut, saved by PowerShell.
+pub fn icon(program: &Path, cache: &Path) -> Option<PathBuf> {
+    let stamp = fs::metadata(program).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0);
+    let key = xxhash_rust::xxh3::xxh3_64(format!("{}|{stamp}", program.display()).as_bytes());
+    let png = cache.join(format!("{key:016x}.png"));
+    if png.is_file() {
+        return Some(png);
+    }
+    let none = cache.join(format!("{key:016x}.none"));
+    if none.exists() {
+        return None;
+    }
+    let _ = fs::create_dir_all(cache);
+    let found = make_icon(program, &png);
+    if found.is_none() {
+        let _ = fs::write(&none, b"");
+    }
+    found
+}
+
+#[cfg(target_os = "macos")]
+fn make_icon(program: &Path, png: &Path) -> Option<PathBuf> {
+    let res = program.join("Contents/Resources");
+    let plist = plist::Value::from_file(program.join("Contents/Info.plist")).ok();
+    let dict = plist.as_ref().and_then(|v| v.as_dictionary());
+    let named = ["CFBundleIconFile", "CFBundleIconName"]
+        .iter()
+        .filter_map(|k| dict.and_then(|d| d.get(*k)).and_then(|v| v.as_string()))
+        .map(|n| if n.ends_with(".icns") { n.to_string() } else { format!("{n}.icns") })
+        .map(|n| res.join(n))
+        .find(|p| p.is_file());
+    // Some bundles name no icon but ship one.
+    let icns = named.or_else(|| {
+        fs::read_dir(&res).ok()?.flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|e| e == "icns"))
+    })?;
+    let ok = std::process::Command::new("sips")
+        .args(["-s", "format", "png", "-Z", "128"])
+        .arg(&icns)
+        .arg("--out")
+        .arg(png)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success());
+    (ok && png.is_file()).then(|| png.to_path_buf())
+}
+
+#[cfg(windows)]
+fn make_icon(program: &Path, png: &Path) -> Option<PathBuf> {
+    use std::os::windows::process::CommandExt;
+    // The icon Explorer shows for the shortcut (or program), as PNG.
+    let q = |p: &Path| p.to_string_lossy().replace('\'', "''");
+    let script = format!(
+        "Add-Type -AssemblyName System.Drawing; $i=[System.Drawing.Icon]::ExtractAssociatedIcon('{}'); if($i){{$i.ToBitmap().Save('{}',[System.Drawing.Imaging.ImageFormat]::Png)}}",
+        q(program),
+        q(png)
+    );
+    let _ = std::process::Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+        .creation_flags(0x0800_0000)
+        .status();
+    png.is_file().then(|| png.to_path_buf())
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn make_icon(program: &Path, png: &Path) -> Option<PathBuf> {
+    let name = desktop_icon(&fs::read_to_string(program).ok()?)?;
+    let found = find_theme_icon(&name, &icon_dirs())?;
+    if found.extension().is_some_and(|e| e == "png") {
+        fs::copy(&found, png).ok()?;
+        Some(png.to_path_buf())
+    } else {
+        // SVG: shown as it is.
+        Some(found)
+    }
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn icon_dirs() -> Vec<PathBuf> {
+    let mut v = vec![];
+    if let Some(d) = dirs::data_dir() {
+        v.push(d.join("icons"));
+        v.push(d.join("flatpak/exports/share/icons"));
+    }
+    v.extend(["/usr/share/icons", "/usr/local/share/icons", "/var/lib/flatpak/exports/share/icons"].map(PathBuf::from));
+    v
+}
+
+/// The `Icon` key of a desktop file.
+#[cfg_attr(any(target_os = "macos", windows), allow(dead_code))]
+fn desktop_icon(text: &str) -> Option<String> {
+    let mut main = false;
+    for line in text.lines() {
+        let line = line.trim();
+        if line.starts_with('[') {
+            main = line == "[Desktop Entry]";
+        } else if main {
+            if let Some(v) = line.strip_prefix("Icon=") {
+                let v = v.trim();
+                return (!v.is_empty()).then(|| v.to_string());
+            }
+        }
+    }
+    None
+}
+
+/// An icon by name (or absolute path) in hicolor and the usual themes, largest first; then pixmaps.
+#[cfg_attr(any(target_os = "macos", windows), allow(dead_code))]
+fn find_theme_icon(name: &str, roots: &[PathBuf]) -> Option<PathBuf> {
+    let p = Path::new(name);
+    if p.is_absolute() {
+        return p.is_file().then(|| p.to_path_buf());
+    }
+    const SIZES: [&str; 7] = ["256x256", "128x128", "96x96", "64x64", "scalable", "48x48", "512x512"];
+    for root in roots {
+        for theme in ["hicolor", "Adwaita", "breeze", "Papirus", "Yaru"] {
+            for size in SIZES {
+                for ext in ["png", "svg"] {
+                    let f = root.join(theme).join(size).join("apps").join(format!("{name}.{ext}"));
+                    if f.is_file() {
+                        return Some(f);
+                    }
+                }
+            }
+        }
+    }
+    for ext in ["png", "svg"] {
+        let f = Path::new("/usr/share/pixmaps").join(format!("{name}.{ext}"));
+        if f.is_file() {
+            return Some(f);
+        }
+    }
+    None
+}
+
 /// Start a program, with files to open (none: just start it).
 pub fn launch(app: &str, files: &[String]) -> std::io::Result<()> {
     use std::process::Command;
@@ -466,6 +605,21 @@ pub fn launch(app: &str, files: &[String]) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_desktop_icons_in_themes() {
+        assert_eq!(desktop_icon("[Desktop Entry]\nName=X\nIcon=org.x.App\n[Desktop Action n]\nIcon=other"), Some("org.x.App".into()));
+        assert_eq!(desktop_icon("[Desktop Entry]\nName=X"), None);
+        let t = tempfile::tempdir().unwrap();
+        let d = t.path().join("hicolor/128x128/apps");
+        fs::create_dir_all(&d).unwrap();
+        fs::write(d.join("org.x.App.png"), b"png").unwrap();
+        let small = t.path().join("hicolor/48x48/apps");
+        fs::create_dir_all(&small).unwrap();
+        fs::write(small.join("org.x.App.png"), b"png").unwrap();
+        assert_eq!(find_theme_icon("org.x.App", &[t.path().to_path_buf()]), Some(d.join("org.x.App.png")));
+        assert_eq!(find_theme_icon("missing", &[t.path().to_path_buf()]), None);
+    }
 
     #[test]
     fn guesses_categories_from_names() {

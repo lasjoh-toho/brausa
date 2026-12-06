@@ -1,6 +1,8 @@
 /**
- * Program tabs at the top of the main window ("Dateien" plus the user's own tabs
- * with program aliases). Kept in local storage.
+ * The launcher under the toolbar: stacks of program icons, one per function
+ * (from the sidebar's former "Programme" list), the user's own stacks (program
+ * aliases, formerly the tabs at the top) and "all programs". A click spreads a
+ * stack over the work area. Kept in local storage.
  */
 import { app } from './app.svelte';
 import { store } from '../platform';
@@ -18,19 +20,35 @@ export interface Pending {
 
 class Launcher {
   tabs = $state<LauncherTab[]>(store.get('launcherTabs', []));
-  /** The tab shown: null is "Dateien" (the file browser). */
-  active = $state<string | null>(null);
+  /** The launcher strip under the toolbar is shown (the sidebar's "Programme" button). */
+  open = $state<boolean>(store.get('launcherOpen', false));
+  /** The stack spread over the work area: 'all', 'cat:<function>' or 'tab:<id>' (null: none). */
+  spread = $state<string | null>(null);
+  /** Screen point the spread icons fly out from (the stack's centre). */
+  origin = { x: 0, y: 0 };
   pending = $state<Pending | null>(null);
 
   private save() {
     store.set('launcherTabs', this.tabs);
   }
 
-  activeTab = $derived(this.tabs.find((x) => x.id === this.active) ?? null);
-
-  show(id: string | null) {
-    this.active = id;
+  toggle(open = !this.open) {
+    this.open = open;
+    if (!open) this.spread = null;
+    store.set('launcherOpen', open);
   }
+
+  /** Spread a stack (again: fold it back). `from` is the stack's element, where the icons fly out from. */
+  show(key: string | null, from?: HTMLElement) {
+    if (from) {
+      const r = from.getBoundingClientRect();
+      this.origin = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    }
+    this.spread = key === this.spread ? null : key;
+  }
+
+  /** The own stack being spread, if any. */
+  spreadTab = $derived(this.spread?.startsWith('tab:') ? (this.tabs.find((x) => 'tab:' + x.id === this.spread) ?? null) : null);
 
   addTab(name?: string): string {
     const id = newTabId(this.tabs);
@@ -52,7 +70,7 @@ class Launcher {
     if (tab.aliases.length && !(await app.ask({ title: t('launcher.removeTab'), text: t('launcher.removeTabText', { name: tab.name, n: tab.aliases.length }), ok: t('launcher.removeTab'), danger: true })))
       return;
     this.tabs = this.tabs.filter((x) => x.id !== id);
-    if (this.active === id) this.active = null;
+    if (this.spread === 'tab:' + id) this.spread = null;
     this.save();
   }
 
