@@ -17,6 +17,7 @@
   import ProjectStart from './ProjectStart.svelte';
   import NoResults from './NoResults.svelte';
   import PreviewPane from './PreviewPane.svelte';
+  import PaneColumns from './PaneColumns.svelte';
   import { t, tn, loc } from '../i18n/index.svelte';
 
   let el: HTMLElement;
@@ -145,6 +146,7 @@
     <ProjectStart />
   {:else if app.view === 'panes' && !app.dupes}
     <FileList />
+    <PaneColumns />
     <PreviewPane />
   {:else if app.view === 'table' && !app.dupes}
     <FileList table />
@@ -214,6 +216,8 @@
     overflow: auto;
     padding: 14px 16px 104px;
     outline: none;
+    background: var(--band-work) var(--work-dots) 0 0 / 22px 22px;
+    background-attachment: local;
     transition: box-shadow 0.15s;
   }
   /* Three-panel and table view: the list (and preview) scroll on their own. */
@@ -221,6 +225,9 @@
     display: flex;
     padding: 0;
     overflow: hidden;
+  }
+  .canvas.panes > :global(.list) {
+    min-width: 280px;
   }
   .canvas.hit {
     box-shadow: inset 0 0 0 2px var(--accent);

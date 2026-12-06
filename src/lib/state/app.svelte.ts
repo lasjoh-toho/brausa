@@ -454,6 +454,13 @@ class AppState {
     if (this.project) await this.refresh();
     await this.backend.onIndexReport((r) => this.onIndexReport(r));
     await this.backend.onOsDrag((e) => void this.onOsDrag(e));
+    // Files dropped on the Dock icon go to the Ablage.
+    void this.backend.onDockDrop(async (paths) => {
+      const items = await this.backend.entries(paths).catch(() => []);
+      if (!items.length) return;
+      this.stage(items);
+      this.toast(t('files.dockDropped', { n: items.length }));
+    });
     await this.backend.onDirSizes((root) => this.dirSizesCounted(root));
   }
 

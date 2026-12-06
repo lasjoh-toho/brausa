@@ -12,6 +12,19 @@ export const de = {
   modified: 'Geändert am',
   empty: 'Leer',
   summary: '{dirs} Ordner · {files} Dateien',
+  recent: 'Letzte Leinwand-Ansichten',
+  recentHint: 'Lange klicken: die letzten Leinwand-Ansichten',
+  noRecent: 'Noch keine. Jede Leinwand, die du öffnest, landet hier.',
+  forget: 'Aus der Liste nehmen',
+  'windows.other': '{n} Fenster',
+  'windows.one': '1 Fenster',
+  toStash: 'Hier ablegen (schwebende Ablage)',
+  stash: 'Ablage',
+  stashHint: 'Am Griff ziehen: alle zusammen woanders hin. Einzelne Dateien herausziehen: verteilen.',
+  stashToTray: 'In die Ablage unten',
+  stashClear: 'Schwebende Ablage auflösen (die Dateien bleiben, wo sie sind)',
+  fromPanes: 'Als Leinwand öffnen',
+  fromPanesHint: 'Die geöffneten Spalten als Fenster auf der Leinwand, verbunden mit Linien',
   hint: 'Klick auf einen Ordner öffnet ihn daneben. Dateien zwischen Fenstern ziehen verschiebt sie (mit {key} kopieren). Leere Fläche ziehen verschiebt die Ansicht.'
 };
 
@@ -29,5 +42,18 @@ export const en: typeof de = {
   modified: 'Modified',
   empty: 'Empty',
   summary: '{dirs} folders · {files} files',
+  recent: 'Last Leinwand views',
+  recentHint: 'Long click: the last Leinwand views',
+  noRecent: 'None yet. Every Leinwand you open lands here.',
+  forget: 'Remove from the list',
+  'windows.other': '{n} windows',
+  'windows.one': '1 window',
+  toStash: 'Drop here (floating stash)',
+  stash: 'Stash',
+  stashHint: 'Drag the handle: all together somewhere else. Drag single files out: hand them out.',
+  stashToTray: 'Into the tray below',
+  stashClear: 'Dissolve the floating stash (the files stay where they are)',
+  fromPanes: 'Open as Leinwand',
+  fromPanesHint: 'The open columns as windows on the Leinwand, joined by lines',
   hint: 'Click a folder to open it alongside. Dragging files between windows moves them ({key} copies). Drag empty space to pan.'
 };

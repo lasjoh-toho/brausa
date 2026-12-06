@@ -4,6 +4,7 @@
   import { i18n, LANGS, systemLang, t, type LangChoice } from '../i18n/index.svelte';
   import { updates } from '../state/updates.svelte';
   import Icon from './Icon.svelte';
+  import { theme, THEMES, type ThemeChoice } from '../state/theme.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
   const sys = LANGS.find((l) => l.key === systemLang())?.label ?? 'English';
@@ -22,6 +23,18 @@
       {#each LANGS as l (l.key)}<option value={l.key}>{l.label}</option>{/each}
     </select>
   </label>
+
+  <label class="row">
+    <span>{t('settings.theme')}</span>
+    <select value={theme.choice} onchange={(e) => theme.set(e.currentTarget.value as ThemeChoice)}>
+      {#each THEMES as k (k)}<option value={k}>{t('settings.theme.' + k)}</option>{/each}
+    </select>
+  </label>
+  <div class="themes">
+    {#each THEMES as k (k)}
+      <button class="sw {k}" class:on={theme.choice === k} title={t('settings.theme.' + k)} aria-label={t('settings.theme.' + k)} onclick={() => theme.set(k)}><i></i><i></i><i></i></button>
+    {/each}
+  </div>
 
   <div class="sep"></div>
   <div class="row head">
@@ -103,6 +116,37 @@
     font-weight: 400;
     color: var(--fg-faint);
   }
+  .themes {
+    display: flex;
+    gap: 8px;
+    margin: 4px 0 2px;
+  }
+  .sw {
+    flex: 1;
+    display: flex;
+    height: 30px;
+    border-radius: 7px;
+    overflow: hidden;
+    box-shadow: 0 0 0 1px var(--line);
+  }
+  .sw.on {
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+  .sw i {
+    flex: 1;
+  }
+  .sw.light i:nth-child(1) { background: #f2f2f0; }
+  .sw.light i:nth-child(2) { background: #fbfbfa; }
+  .sw.light i:nth-child(3) { background: #fff; }
+  .sw.dark i:nth-child(1) { background: #0f0f0e; }
+  .sw.dark i:nth-child(2) { background: #141413; }
+  .sw.dark i:nth-child(3) { background: #1d1d1b; }
+  .sw.night i:nth-child(1) { background: #262628; }
+  .sw.night i:nth-child(2) { background: #303033; }
+  .sw.night i:nth-child(3) { background: #3b3b3e radial-gradient(circle, #0b0b0c 1px, transparent 1.2px) 0 0 / 6px 6px; }
+  .sw.system i:nth-child(1) { background: #f2f2f0; }
+  .sw.system i:nth-child(2) { background: linear-gradient(90deg, #fbfbfa 50%, #141413 50%); }
+  .sw.system i:nth-child(3) { background: #1d1d1b; }
   .sep {
     height: 1px;
     margin: 10px 0;

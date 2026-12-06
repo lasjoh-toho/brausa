@@ -1,14 +1,15 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
   import type { Entry } from '../core/types';
   import { app } from '../state/app.svelte';
   import { drag } from '../state/drag.svelte';
   import { basename } from '../core/paths';
-  import { formatSize } from '../core/format';
+  import { family, formatSize } from '../core/format';
   import { copyLabel, isToggleKey, store } from '../platform';
   import { closeWin, edge, fit, layout, toggleWin, winHeight, zoomAt, LAYOUTS, WIN, type Box, type LeinwandLayout, type OpenWin, type Point } from '../core/leinwand';
   import Icon from './Icon.svelte';
+  import { leinwandRecent } from '../state/leinwand-recent.svelte';
   import { t, loc } from '../i18n/index.svelte';
 
   /** What is remembered per root folder: open windows, layout, windows moved by hand. */
@@ -16,6 +17,14 @@
     wins: OpenWin[];
     mode: LeinwandLayout;
     moved: Record<string, Point>;
+    stashes?: Stash[];
+  }
+  /** A floating stash: files dropped on the empty surface, kept together at a spot of the canvas. */
+  interface Stash {
+    id: string;
+    x: number;
+    y: number;
+    items: Entry[];
   }
   const KEY = 'leinwand';
   const saved = (): Record<string, Saved> => store.get(KEY, {});
@@ -30,6 +39,7 @@
   let wins = $state<OpenWin[]>([]);
   let mode = $state<LeinwandLayout>(store.get('leinwandMode', 'right'));
   let moved = $state<Record<string, Point>>({});
+  let stashes = $state<Stash[]>([]);
   let view = $state({ x: 40, y: 40, z: 1 });
   /** Fit the view once the windows of a new root have their sizes. */
   let fitPending = true;
@@ -46,13 +56,22 @@
     wins = [...rs.filter((r) => !keep.some((w) => w.path === r)).map((r) => ({ path: r, parent: null })), ...keep];
     if (s?.mode) mode = s.mode;
     moved = s?.moved ?? {};
+    stashes = s?.stashes ?? [];
     fitPending = true;
+    if (key) untrack(remember);
   });
 
   function persist() {
     const all = saved();
-    all[rootKey] = { wins, mode, moved };
+    all[rootKey] = { wins, mode, moved, stashes: stashes.map((x) => ({ ...x, items: x.items.map((e) => ({ ...e, thumb: e.thumb?.startsWith('data:') ? null : e.thumb })) })) };
     store.set(KEY, all);
+    remember();
+  }
+
+  /** Into the last views (long click on the Leinwand button). */
+  function remember() {
+    const p = app.currentProject;
+    leinwandRecent.record(p ? { key: rootKey, label: p.name, project: p.id, wins: wins.length } : { key: rootKey, label: basename(app.cwd) || app.cwd, path: app.cwd, wins: wins.length });
   }
 
   // Every open window lists its folder; again after brausa changed files.
@@ -74,6 +93,94 @@
         });
   });
 
+  // Stashed files that were moved or deleted drop out (a stash left empty goes).
+  $effect(() => {
+    void app.fsVersion;
+    const all = untrack(() => stashes);
+    if (!all.length) return;
+    void Promise.all(all.map((x) => app.backend.entries(x.items.map((e) => e.path)).catch(() => x.items))).then((found) => {
+      const next = all.map((x, i) => ({ ...x, items: found[i] })).filter((x) => x.items.length);
+      if (next.length !== all.length || next.some((x, i) => x.items.length !== all[i].items.length)) {
+        stashes = next;
+        persist();
+      }
+    });
+  });
+
+  // ------------------------------------------------------------ floating stash
+
+  /** The stash a drag started from, so its files leave it when dropped elsewhere on the canvas. */
+  let fromStash: { id: string; paths: string[] } | null = null;
+
+  function toCanvas(x: number, y: number): Point {
+    const r = el.getBoundingClientRect();
+    return { x: (x - r.left - view.x) / view.z, y: (y - r.top - view.y) / view.z };
+  }
+
+  /** Files dropped on the empty surface (from a window, Finder or the tray): onto a stash, or a new one there. */
+  function floorDrop(items: Entry[], x: number, y: number) {
+    if (!items.length) return;
+    const onto = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-stash]')?.dataset.stash;
+    const from = fromStash;
+    fromStash = null;
+    if (from && onto === from.id) return;
+    let next = stashes.map((s) => (from && s.id === from.id ? { ...s, items: s.items.filter((e) => !from.paths.includes(e.path)) } : s));
+    if (onto && next.some((s) => s.id === onto)) {
+      next = next.map((s) => (s.id === onto ? { ...s, items: [...s.items, ...items.filter((e) => !s.items.some((o) => o.path === e.path))] } : s));
+    } else {
+      const p = toCanvas(x, y);
+      next = [...next, { id: 's' + Date.now().toString(36), x: p.x - STASH_W / 2, y: p.y - 22, items: [...new Map(items.map((e) => [e.path, e])).values()] }];
+    }
+    stashes = next.filter((s) => s.items.length);
+    persist();
+  }
+
+  onMount(() => {
+    drag.onFloorDrop = floorDrop;
+    return () => {
+      if (drag.onFloorDrop === floorDrop) drag.onFloorDrop = null;
+    };
+  });
+
+  function dragFromStash(e: PointerEvent, st: Stash, items: Entry[]) {
+    e.stopPropagation();
+    fromStash = { id: st.id, paths: items.map((x) => x.path) };
+    // A plain click (no drag) or a drop somewhere else forgets where it came from.
+    const clear = () => setTimeout(() => (fromStash = null), 0);
+    window.addEventListener('pointerup', clear, { once: true });
+    drag.begin(e, () => items, 'lwstash');
+  }
+
+  /** The stash's title bar moves it on the canvas. */
+  function moveStash(e: PointerEvent, st: Stash) {
+    if (e.button !== 0 || (e.target as HTMLElement).closest('button, .grip')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const sx = e.clientX;
+    const sy = e.clientY;
+    const { x, y } = st;
+    const move = (ev: PointerEvent) => (stashes = stashes.map((s) => (s.id === st.id ? { ...s, x: x + (ev.clientX - sx) / view.z, y: y + (ev.clientY - sy) / view.z } : s)));
+    const up = () => {
+      persist();
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  }
+
+  function dissolve(id: string) {
+    stashes = stashes.filter((s) => s.id !== id);
+    persist();
+  }
+
+  function toTray(st: Stash) {
+    app.stage(st.items);
+    dissolve(st.id);
+  }
+
+  const STASH_W = 250;
+
   // The context menu and the selection know the entries of all windows.
   $effect(() => {
     app.shownElsewhere = [...lists.values()].flat();
@@ -91,7 +198,7 @@
 
   const size = (p: string) => ({ w: WIN.w, h: winHeight(lists.get(p)?.length ?? 0) });
   const rowOf = (w: OpenWin) => (w.parent ? (lists.get(w.parent)?.findIndex((e) => e.path === w.path) ?? 0) : 0);
-  const auto = $derived(layout(wins, mode, size, rowOf));
+  const auto = $derived(layout(wins, mode, size, rowOf, moved));
   const boxes = $derived(
     new Map<string, Box>(wins.map((w) => [w.path, { ...(moved[w.path] ?? auto.get(w.path) ?? { x: 0, y: 0 }), ...size(w.path) }]))
   );
@@ -160,7 +267,7 @@
   /** Dragging empty space pans the view. */
   function down(e: PointerEvent) {
     if (e.button !== 0 && e.button !== 1) return;
-    if ((e.target as HTMLElement).closest('.win, .bar')) return;
+    if ((e.target as HTMLElement).closest('.win, .bar, .stash')) return;
     e.preventDefault();
     if (!e.shiftKey && !isToggleKey(e)) app.selection.clear();
     const sx = e.clientX - view.x;
@@ -231,6 +338,7 @@
   onwheel={wheel}
   onpointerdown={down}
   oncontextmenu={(e) => e.preventDefault()}
+  data-drop="lwfloor"
   style:--z={view.z}
   style:background-position="{view.x}px {view.y}px"
   style:background-size="{24 * view.z}px {24 * view.z}px"
@@ -336,6 +444,26 @@
         </div>
       {/if}
     {/each}
+    {#each stashes as st (st.id)}
+      <div class="stash" data-stash={st.id} data-drop="lwfloor" style:left="{st.x}px" style:top="{st.y}px" style:width="{STASH_W}px">
+        <div class="shead" role="presentation" onpointerdown={(e) => moveStash(e, st)}>
+          <span class="grip" role="button" tabindex="-1" title={t('leinwand.stashHint')} onpointerdown={(e) => dragFromStash(e, st, st.items)}>
+            <Icon name="tray" size={15} /><b>{st.items.length}</b>
+          </span>
+          <span class="stitle">{t('leinwand.stash')}</span>
+          <button class="sx" title={t('leinwand.stashToTray')} onclick={() => toTray(st)}><Icon name="down" size={13} /></button>
+          <button class="sx" title={t('leinwand.stashClear')} onclick={() => dissolve(st.id)}><Icon name="x" size={13} /></button>
+        </div>
+        <div class="sitems">
+          {#each st.items as e (e.path)}
+            <div class="chip" role="button" tabindex="-1" title={e.path} onpointerdown={(ev) => dragFromStash(ev, st, [e])} ondblclick={() => app.open(e)}>
+              {#if e.thumb}<img src={e.thumb} alt="" draggable="false" />{:else}<span class="ext">{e.kind === 'dir' ? '' : e.ext || family(e.ext)}{#if e.kind === 'dir'}<Icon name="folder" size={14} />{/if}</span>{/if}
+              <span class="cname">{e.name}</span>
+            </div>
+          {/each}
+        </div>
+      </div>
+    {/each}
   </div>
 
   <p class="hint">{t('leinwand.hint', { key: copyKey })}</p>
@@ -347,8 +475,8 @@
     flex: 1;
     min-width: 0;
     overflow: hidden;
-    background-color: var(--bg);
-    background-image: radial-gradient(circle, var(--line) 1.2px, transparent 1.3px);
+    background-color: var(--band-work);
+    background-image: radial-gradient(circle, var(--dot) 1.2px, transparent 1.3px);
     cursor: default;
     touch-action: none;
   }
@@ -568,6 +696,99 @@
     height: 18px;
     margin: 0 3px;
     background: var(--line);
+  }
+  .stash {
+    position: absolute;
+    z-index: 3;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--bg-elev) 82%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow:
+      0 14px 40px rgba(0, 0, 0, 0.22),
+      0 0 0 1px color-mix(in srgb, var(--accent) 35%, var(--line));
+    transform: rotate(-0.6deg);
+  }
+  .shead {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 6px 0 8px;
+    cursor: grab;
+    border-bottom: 1px dashed color-mix(in srgb, var(--accent) 30%, var(--line));
+  }
+  .grip {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 12px;
+    cursor: grab;
+  }
+  .stitle {
+    flex: 1;
+    font-weight: 600;
+    font-size: 12.5px;
+    color: var(--fg-muted);
+  }
+  .sx {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    color: var(--fg-faint);
+  }
+  .sx:hover {
+    background: var(--bg-sunken);
+    color: var(--fg);
+  }
+  .sitems {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    max-height: 260px;
+    overflow-y: auto;
+    padding: 8px;
+  }
+  .chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 4px;
+    border-radius: 8px;
+    background: var(--bg-sunken);
+    cursor: grab;
+    font-size: 12px;
+  }
+  .chip:hover {
+    box-shadow: inset 0 0 0 1.5px var(--accent);
+  }
+  .chip img,
+  .chip .ext {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 5px;
+    object-fit: cover;
+    background: var(--bg-elev);
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--fg-muted);
+  }
+  .cname {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .hint {
     position: absolute;

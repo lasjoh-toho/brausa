@@ -58,15 +58,19 @@ function childrenOf(wins: OpenWin[], rowOf: (w: OpenWin) => number): Map<string 
 /**
  * Positions of all windows (top left corner). The root sits at 0,0 ("right",
  * "down") or is centred on 0,0 ("star").
- * - right: depth goes to the right, siblings stack below each other (deep paths)
- * - down: depth goes down, siblings sit side by side (wide fan-out)
+ * - right: depth goes to the right; a child opens level with its row, just below
+ *   the last window in its way (deep paths)
+ * - down: depth goes down; a child opens below its parent, just right of the last
+ *   window in its way (wide fan-out)
  * - star: the root in the middle, each level on a ring around it
  */
 export function layout(
   wins: OpenWin[],
   mode: LeinwandLayout,
   size: (path: string) => { w: number; h: number },
-  rowOf: (w: OpenWin) => number = () => 0
+  rowOf: (w: OpenWin) => number = () => 0,
+  /** Windows moved by hand: they stay put, and what opens from them opens next to them. */
+  fixed?: Record<string, Point>
 ): Map<string, Point> {
   const kids = childrenOf(wins, rowOf);
   const roots = kids.get(null) ?? [];
@@ -132,44 +136,64 @@ export function layout(
     return out;
   }
 
-  // Tidy tree. "main" is the axis of depth, "cross" the axis siblings stack on.
+  // Close to the parent: each child opens level with its row (right) or just below
+  // its parent (down), and only moves on (down, or right) until it is clear of what
+  // is already there, i.e. just past the last window. Children go in row order, so
+  // their lines run side by side instead of crossing.
   const right = mode === 'right';
-  const mainOf = (p: string) => (right ? size(p).w : size(p).h);
-  const crossOf = (p: string) => (right ? size(p).h : size(p).w);
-  const gapMain = right ? WIN.gapX : WIN.gapX * 0.6;
-  const gapCross = right ? WIN.gapY : WIN.gapY * 1.5;
-
-  const depthSize: number[] = [];
-  const measure = (w: OpenWin, d: number) => {
-    depthSize[d] = Math.max(depthSize[d] ?? 0, mainOf(w.path));
-    for (const c of kids.get(w.path) ?? []) measure(c, d + 1);
+  const placed: Box[] = [];
+  const gap = right ? WIN.gapY : WIN.gapX * 0.4;
+  const clear = (b: Box) => {
+    // Push along the cross axis past every window it would touch.
+    let moved = true;
+    while (moved) {
+      moved = false;
+      for (const o of placed) {
+        const touch = right
+          ? b.x < o.x + o.w + WIN.gapX / 2 && b.x + b.w > o.x - WIN.gapX / 2 && b.y < o.y + o.h + gap && b.y + b.h + gap > o.y
+          : b.y < o.y + o.h + WIN.gapY && b.y + b.h + WIN.gapY > o.y && b.x < o.x + o.w + gap && b.x + b.w + gap > o.x;
+        if (touch) {
+          if (right) b.y = o.y + o.h + gap;
+          else b.x = o.x + o.w + gap;
+          moved = true;
+        }
+      }
+    }
+    return b;
   };
-  roots.forEach((r) => measure(r, 0));
-  const mainAt: number[] = [0];
-  for (let d = 1; d < depthSize.length; d++) mainAt[d] = mainAt[d - 1] + depthSize[d - 1] + gapMain;
-
-  const span = new Map<string, number>();
-  const measureSpan = (w: OpenWin): number => {
+  const put = (w: OpenWin, at: Point, free: boolean) => {
+    const s = size(w.path);
+    const b = free ? { ...at, ...s } : clear({ ...at, ...s });
+    placed.push(b);
+    out.set(w.path, { x: b.x, y: b.y });
     const k = kids.get(w.path) ?? [];
-    const kidsSpan = k.reduce((s, c) => s + measureSpan(c), 0) + Math.max(0, k.length - 1) * gapCross;
-    const s = Math.max(crossOf(w.path), kidsSpan);
-    span.set(w.path, s);
-    return s;
-  };
-  const place = (w: OpenWin, d: number, start: number) => {
-    // A parent sits at the start of its branch, so the lines to its first children stay short.
-    out.set(w.path, right ? { x: mainAt[d], y: start } : { x: start, y: mainAt[d] });
-    let at = start;
-    for (const c of kids.get(w.path) ?? []) {
-      place(c, d + 1, at);
-      at += (span.get(c.path) ?? 0) + gapCross;
+    let lastCross = -Infinity;
+    for (const c of k) {
+      const row = Math.max(0, Math.min(rowOf(c), WIN.maxRows - 1));
+      const fixedAt = fixed?.[c.path];
+      if (fixedAt) {
+        put(c, fixedAt, true);
+        continue;
+      }
+      if (right) {
+        // Title level with the folder's row in the parent.
+        const y = b.y + WIN.header + WIN.cols + row * WIN.row + WIN.row / 2 - WIN.header / 2;
+        put(c, { x: b.x + b.w + WIN.gapX, y: Math.max(y, lastCross) }, false);
+        lastCross = (out.get(c.path)?.y ?? y) + size(c.path).h + gap;
+      } else {
+        put(c, { x: Math.max(b.x, lastCross), y: b.y + b.h + WIN.gapX * 0.6 }, false);
+        lastCross = (out.get(c.path)?.x ?? b.x) + size(c.path).w + gap;
+      }
     }
   };
   let at = 0;
   for (const r of roots) {
-    measureSpan(r);
-    place(r, 0, at);
-    at += (span.get(r.path) ?? 0) + gapCross * 2;
+    const f = fixed?.[r.path];
+    put(r, f ?? (right ? { x: 0, y: at } : { x: at, y: 0 }), !!f);
+    const b = placed[placed.length - 1];
+    at = Math.max(at, right ? b.y + b.h : b.x + b.w) + gap * 2;
+    // The next root starts past everything of this one.
+    for (const o of placed) at = Math.max(at, (right ? o.y + o.h : o.x + o.w) + gap * 2);
   }
   return out;
 }
@@ -263,4 +287,33 @@ export function fit(boxes: Box[], vw: number, vh: number, pad = 40, max = 1): { 
     y: (vh - (y1 - y0) * z) / 2 - y0 * z,
     z
   };
+}
+
+/** A Leinwand view remembered for the "last views" dropdown. */
+export interface RecentView {
+  /** 'project:<id>' or the root folder's path (the key the windows are saved under). */
+  key: string;
+  label: string;
+  path?: string;
+  project?: string;
+  /** Open windows. */
+  wins: number;
+  at: number;
+}
+
+/** Put a view at the top of the list (each key once), at most `max`. */
+export function recordRecent(list: RecentView[], v: RecentView, max = 12): RecentView[] {
+  return [v, ...list.filter((x) => x.key !== v.key)].slice(0, max);
+}
+
+/**
+ * A chain of folders from the column view (each inside the one before, the first
+ * inside `root`) as Leinwand windows opened from each other. Windows already
+ * open there stay; the chain's are added (or re-parented to follow the chain).
+ */
+export function chainToWins(root: string, chain: string[], open: OpenWin[] = []): OpenWin[] {
+  const out = open.filter((w) => w.path !== root && !chain.includes(w.path));
+  const add: OpenWin[] = [{ path: root, parent: null }];
+  chain.forEach((p, i) => add.push({ path: p, parent: i === 0 ? root : chain[i - 1] }));
+  return [...add, ...out];
 }

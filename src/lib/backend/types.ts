@@ -268,6 +268,8 @@ export interface Backend {
   entries(paths: string[]): Promise<Entry[]>;
   /** Files dragged from another app over brausa (positions in CSS pixels). */
   onOsDrag(handler: (e: OsDrag) => void): Promise<void>;
+  /** Files dropped on brausa's Dock icon (macOS): handed over as paths, also those dropped before the interface was ready. */
+  onDockDrop(handler: (paths: string[]) => void): Promise<void>;
   /** Hand files to the system's drag & drop (out of the window, to Finder/Explorer or another app). */
   dragOut(paths: string[]): Promise<void>;
   /** Heartbeat for the core's watchdog: the interface responds and shows `view`. */
@@ -287,6 +289,8 @@ export interface Backend {
   appFolders(): Promise<string[]>;
   /** Start a program, with files to open in it (none: just start it). */
   launchApp(program: string, paths: string[]): Promise<void>;
+  /** The program's own icon as an image URL (null: none found; brausa draws one). */
+  appIcon(program: string): Promise<string | null>;
   reveal(path: string): Promise<void>;
   /** Watch one folder; `onChange` fires with changed paths. Returns an unsubscribe function. */
   watch(path: string, recursive: boolean): Promise<void>;

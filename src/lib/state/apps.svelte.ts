@@ -8,6 +8,7 @@
  */
 import { app } from './app.svelte';
 import { store } from '../platform';
+import { SvelteMap } from 'svelte/reactivity';
 import { suggest } from '../core/apps';
 import type { Entry } from '../core/types';
 import type { AppInfo } from '../backend/types';
@@ -29,6 +30,22 @@ class Apps {
   custom = $state<string[]>(store.get('appCustomCategories', []));
   /** Programs last used per extension, newest first. */
   recent = $state<Record<string, string[]>>(store.get('openWithRecent', {}));
+
+  /** Program icons by program path (null: none, brausa draws one); fetched once each. */
+  icons = new SvelteMap<string, string>();
+  private asked = new Set<string>();
+
+  /** Read while drawing: asks the core once, the icon shows up when it arrives. */
+  icon(path: string): string | undefined {
+    if (!this.asked.has(path)) {
+      this.asked.add(path);
+      void app.backend
+        .appIcon(path)
+        .then((u) => u && this.icons.set(path, u))
+        .catch(() => {});
+    }
+    return this.icons.get(path);
+  }
 
   async load(force = false) {
     if ((this.loaded || this.loading) && !force) return;

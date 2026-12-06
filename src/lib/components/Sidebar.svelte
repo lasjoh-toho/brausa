@@ -11,7 +11,9 @@
   import Icon from './Icon.svelte';
   import { basename } from '../core/paths';
   import Settings from './Settings.svelte';
-  import AppsSection from './AppsSection.svelte';
+  import PlaceIcon from './PlaceIcon.svelte';
+  import { placeHue, placeKind } from '../core/placekind';
+  import { launcher } from '../state/launcher.svelte';
   import { updates } from '../state/updates.svelte';
   import { t, tn, loc } from '../i18n/index.svelte';
 
@@ -114,6 +116,7 @@
   </div>
   {#if settingsOpen}<Settings onclose={() => (settingsOpen = false)} />{/if}
 
+  <div class="grp" style:--g="212">
   <div class="section with-action places-head" class:hit={drag.active && drag.hit?.kind === 'places'} data-drop="places">
     {t('sidebar.places')}
     <span class="grow"></span>
@@ -159,12 +162,15 @@
       onkeydown={(e) => e.key === 'Enter' && app.navigate(p.path)}
     >
       <span class="pgrip" role="button" tabindex="-1" title={t('sidebar.sortPlaces')} onpointerdown={(e) => sortPlace(e, i)}>⋮⋮</span>
-      <Icon name={p.path === app.home ? 'home' : 'folder'} size={15} />
+      <PlaceIcon kind={placeKind(p.path, app.home)} hue={placeHue(p.path, placeKind(p.path, app.home))} />
       <span class="pname">{p.name}</span>
       <button class="rm" title={t('sidebar.removePlace')} onpointerdown={(e) => e.stopPropagation()} onclick={(e) => (e.stopPropagation(), app.removePlace(p.path))}><Icon name="x" size={11} /></button>
     </div>
   {/each}
 
+  </div>
+
+  <div class="grp" style:--g="172">
   <div class="section" title={t('sidebar.mediaHint')}>{t('sidebar.media')}</div>
   {#each app.volumes as v (v.path)}
     {@const hit = drag.active && drag.hit?.kind === 'folder' && drag.hit.path === v.path}
@@ -180,15 +186,22 @@
       onpointerdown={(e) => drag.begin(e, () => [{ ...homeEntry, path: v.path, name: v.name }], 'tree', () => app.navigate(v.path))}
       onkeydown={(e) => e.key === 'Enter' && app.navigate(v.path)}
     >
-      <Icon name="drive" size={15} />
-      {v.name}
+      <PlaceIcon kind="drive" hue={172} />
+      <span class="pname">{v.name}</span>
     </div>
   {:else}
     <div class="none-media">{t('sidebar.noMedia')}</div>
   {/each}
 
-  <AppsSection />
+  </div>
 
+  <button class="programs" class:on={launcher.open} aria-pressed={launcher.open} title={t('launcher.toggle')} onclick={() => launcher.toggle()}>
+    <PlaceIcon kind="apps" hue={186} size={20} />
+    <span class="pname">{t('apps.title')}</span>
+    <Icon name={launcher.open ? 'chevronDown' : 'chevron'} size={12} />
+  </button>
+
+  <div class="grp" style:--g="40">
   <div class="section with-action" title={t('sidebar.projectsEmpty')}>
     {t('sidebar.projects')}
     <button class="add" title={t('sidebar.newProject')} onclick={() => ((naming = ''), (renaming = null))}>
@@ -276,6 +289,9 @@
     {/if}
   {/each}
 
+  </div>
+
+  <div class="grp" style:--g="268">
   <div class="section with-action" title={t('sidebar.smartEmpty')}>
     {t('sidebar.smartFolders')}
     <button class="add" title={t('sidebar.newSmart')} onclick={newSmart}>
@@ -309,6 +325,9 @@
     </button>
   {/if}
 
+  </div>
+
+  <div class="grp" style:--g="330">
   <div class="section with-action" title={t('sidebar.wikisEmpty')}>
     {t('sidebar.wikis')}
     <span class="grow"></span>
@@ -351,11 +370,16 @@
     </div>
   {/each}
 
+  </div>
+
+  <div class="grp" style:--g="145">
   <div class="section">{t('sidebar.folderTree')}</div>
   <div class="tree" data-autoscroll role="tree">
     {#if app.home}
       <TreeNode entry={homeEntry} />
     {/if}
+  </div>
+
   </div>
 
   {#if topTags.length}
@@ -379,8 +403,49 @@
     padding: 0 10px 16px;
     overflow-y: auto;
     border-right: 1px solid var(--line);
-    background: var(--bg);
+    background: var(--band-side);
     min-height: 0;
+  }
+  /* Each group of the sidebar gets a soft wash of its own colour, fading out downwards. */
+  .grp {
+    flex: none;
+    margin: 6px -4px 0;
+    padding: 2px 4px 8px;
+    border-radius: 12px;
+    background: linear-gradient(180deg, hsl(var(--g) 70% 55% / var(--wash)) 0%, hsl(var(--g) 70% 55% / calc(var(--wash) * 0.35)) 55%, transparent 100%);
+  }
+  .grp > .section:first-child {
+    margin-top: 10px;
+    color: hsl(var(--g) 35% 45%);
+  }
+  :global(:root[data-theme='dark']) .grp > .section:first-child,
+  :global(:root[data-theme='night']) .grp > .section:first-child {
+    color: hsl(var(--g) 40% 70%);
+  }
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme='light'])) .grp > .section:first-child {
+      color: hsl(var(--g) 40% 70%);
+    }
+  }
+  .programs {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 40px;
+    margin: 10px 0 2px;
+    padding: 0 10px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--fg);
+    text-align: left;
+    background: linear-gradient(90deg, hsl(186 70% 50% / calc(var(--wash) * 1.4)), hsl(186 70% 50% / calc(var(--wash) * 0.3)));
+    box-shadow: inset 0 0 0 1px hsl(186 60% 50% / calc(var(--wash) * 2));
+  }
+  .programs:hover,
+  .programs.on {
+    background: linear-gradient(90deg, hsl(186 70% 50% / calc(var(--wash) * 2.6)), hsl(186 70% 50% / calc(var(--wash) * 0.8)));
   }
   .brand {
     height: var(--toolbar-h);
@@ -491,10 +556,21 @@
     color: var(--fg-muted);
     user-select: none;
   }
+  /* Places and drives (the favourites): larger text, coloured icons. */
+  .place[data-place],
+  .place[data-drop='folder']:not([data-place]) {
+    gap: 10px;
+    height: 32px;
+    font-size: 14px;
+    color: var(--fg);
+  }
   .place:hover,
   .place.current {
-    background: var(--bg-sunken);
+    background: color-mix(in srgb, var(--bg-sunken) 75%, transparent);
     color: var(--fg);
+  }
+  .place.current {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 80%, transparent);
   }
   .place.hit {
     background: var(--accent-soft);

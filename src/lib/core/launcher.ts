@@ -68,3 +68,20 @@ export function programName(path: string): string {
   const dot = base.lastIndexOf('.');
   return dot > 0 && PROGRAM_EXT.has(base.slice(dot + 1).toLowerCase()) ? base.slice(0, dot) : base;
 }
+
+/** A stack in the launcher: a function's programs, an own stack (aliases) or all programs. */
+export interface Stack {
+  /** 'cat:<function>', 'tab:<id>' or 'all'. */
+  key: string;
+  label: string;
+  items: Alias[];
+}
+
+/** The launcher's stacks in order: functions, then the user's own stacks, then all programs. */
+export function stacksOf(cats: { key: string; label: string; items: Alias[] }[], tabs: LauncherTab[], all: { label: string; items: Alias[] }): Stack[] {
+  return [
+    ...cats.filter((c) => c.items.length).map((c) => ({ key: 'cat:' + c.key, label: c.label, items: c.items })),
+    ...tabs.map((x) => ({ key: 'tab:' + x.id, label: x.name, items: x.aliases })),
+    ...(all.items.length ? [{ key: 'all', label: all.label, items: all.items }] : [])
+  ];
+}
