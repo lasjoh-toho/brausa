@@ -53,7 +53,8 @@ export const de = {
   webHint: 'Web-Fenster: Seiten aus dem Internet und lokale Webseiten, abgeschottet',
   pane: 'Zweites Panel',
   paneHint: 'Zweites Panel: zwei Ordner nebeneinander, Dateien hin und her ziehen',
-  drop: 'Ablage',
+  drop: 'Ablagezonen',
+  clearSearch: 'Suchfeld leeren und hineinschreiben',
   dropHint: 'Ablagezonen: Datei hierher ziehen (klicken zum Konfigurieren)'
 };
 
@@ -113,5 +114,6 @@ export const en: typeof de = {
   pane: 'Second panel',
   paneHint: 'Second panel: two folders side by side, drag files back and forth',
   drop: 'Drop zones',
+  clearSearch: 'Empty the search field and type',
   dropHint: 'Drop zones: drag a file here (click to configure)'
 };

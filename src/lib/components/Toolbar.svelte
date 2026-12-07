@@ -1,5 +1,10 @@
 <script lang="ts">
   import { panels } from '../state/panels.svelte';
+  import CoverExit from './CoverExit.svelte';
+  import AppGlyph from './AppGlyph.svelte';
+  import Settings from './Settings.svelte';
+  import { launcher } from '../state/launcher.svelte';
+  import { updates } from '../state/updates.svelte';
   import { app } from '../state/app.svelte';
   import { drag } from '../state/drag.svelte';
   import { crumbs, relativeTo } from '../core/paths';
@@ -73,9 +78,10 @@
   }
 
   let searchEl: HTMLInputElement;
+  /** ⌘F or its button: an empty search field, ready to type. */
   export function focusSearch() {
+    app.search = '';
     searchEl?.focus();
-    searchEl?.select();
   }
 
   function onSearchKey(e: KeyboardEvent) {
@@ -120,10 +126,19 @@
   </div>
 {/if}
 
+{#if app.settingsOpen}<Settings onclose={() => (app.settingsOpen = false)} />{/if}
+
 <header data-tauri-drag-region class="toolbar" class:compact use:fit class:bare={!app.sidebarOpen} class:over={!!app.preview} class:light={accent?.light && app.previewUnderBar} style:--tint={accent?.color}>
-  {#if !app.sidebarOpen}
-    <button class="btn icon menu-btn" onclick={() => app.toggleSidebar()} title={t('toolbar.showSidebar')} aria-label={t('toolbar.showSidebar')}><Icon name="menu" size={15} /></button>
-  {/if}
+  <!-- Above the sidebar: the menu button, the name and the settings. -->
+  <div class="brand" class:wide={app.sidebarOpen} data-tauri-drag-region>
+    <button class="gear" onclick={() => app.toggleSidebar()} title={app.sidebarOpen ? t('sidebar.hide') : t('toolbar.showSidebar')} aria-label={app.sidebarOpen ? t('sidebar.hide') : t('toolbar.showSidebar')}><Icon name="menu" size={15} /></button>
+    <span class="name" data-tauri-drag-region>brausa</span>
+    {#if app.backend.name === 'demo'}<span class="demo" title={t('sidebar.demoHint')}>Demo</span>{/if}
+    <span class="grow" data-tauri-drag-region></span>
+    <button class="gear" class:dot={!!updates.available} title={t('settings.title')} aria-label={t('settings.title')} onclick={() => (app.settingsOpen = !app.settingsOpen)}>
+      <Icon name="gear" size={14} />
+    </button>
+  </div>
   <div class="nav">
     <button class="btn icon" onclick={() => app.back()} disabled={!app.history.length} title={t('toolbar.back')}>
       <Icon name="back" />
@@ -182,8 +197,14 @@
       placeholder={app.searchMode === 'select' ? t('toolbar.selectPlaceholder') : app.contentSearch ? t('toolbar.docsPlaceholder') : t('toolbar.searchPlaceholder')}
       spellcheck="false"
     />
-    <kbd>{modLabel}F</kbd>
+    <button class="kbd" onclick={focusSearch} title={t('toolbar.clearSearch')} aria-label={t('toolbar.clearSearch')}>{modLabel}F</button>
   </div>
+
+  <CoverExit />
+
+  <button class="btn icon apps-btn" class:on={launcher.open} onclick={() => launcher.toggle()} title={t('launcher.toggle')} aria-label={t('apps.title')}>
+    <AppGlyph size={18} />
+  </button>
 
   <div class="seg" role="tablist">
     {#each views as v (v.id)}
@@ -309,17 +330,6 @@
   >
     <Icon name="split" size={15} />
   </button>
-  <button
-    class="btn icon drop-trigger"
-    class:hot={drag.active}
-    class:hit={drag.hit?.kind === 'grid-trigger'}
-    data-drop="grid-trigger"
-    onclick={() => (app.gridEditorOpen = true)}
-    title={t('toolbar.dropHint')}
-    aria-label={t('toolbar.drop')}
-  >
-    <Icon name="dropIn" size={16} />
-  </button>
   <button class="btn icon" class:on={!!app.tagSource} onclick={() => app.openTags()} title={t('toolbar.tagHint')} aria-label={t('toolbar.tags')}>
     <Icon name="tag" size={15} />
   </button>
@@ -371,7 +381,7 @@
     align-items: center;
     gap: 8px;
     height: var(--toolbar-h);
-    padding: 0 12px;
+    padding: 0 8px;
     border-bottom: 1px solid var(--line);
     background: var(--band-bar);
     transition:
@@ -458,6 +468,7 @@
     display: grid;
     color: inherit;
   }
+  /* Stands out from the bar: a light field with a frame (dark in dark modes). */
   .search {
     display: flex;
     align-items: center;
@@ -465,13 +476,32 @@
     flex: 0 1 260px;
     min-width: 150px;
     height: 30px;
-    padding: 0 8px;
+    padding: 0 4px 0 8px;
     border-radius: 8px;
-    background: var(--bg-sunken);
+    background: var(--bg);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--fg) 22%, transparent),
+      inset 0 1px 2px rgba(0, 0, 0, 0.08);
     transition: box-shadow 0.15s;
   }
   .search:focus-within {
-    box-shadow: 0 0 0 2px var(--accent-soft);
+    box-shadow:
+      inset 0 0 0 1.5px var(--accent),
+      0 0 0 3px var(--accent-soft);
+  }
+  .search .kbd {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 1px solid var(--line);
+    color: var(--fg-muted);
+    background: var(--bg-sunken);
+    cursor: pointer;
+  }
+  .search .kbd:hover {
+    color: var(--fg);
+    border-color: var(--fg-muted);
   }
   .search.select {
     box-shadow: inset 0 0 0 1.5px var(--accent);
@@ -493,20 +523,6 @@
   .zoom {
     width: 80px;
     accent-color: var(--fg-muted);
-  }
-  .drop-trigger.hot {
-    color: var(--accent);
-    box-shadow: inset 0 0 0 1.5px var(--accent);
-    animation: pulse 1.2s ease-in-out infinite;
-  }
-  .drop-trigger.hit {
-    background: var(--accent);
-    color: #fff;
-  }
-  @keyframes pulse {
-    50% {
-      box-shadow: inset 0 0 0 1.5px transparent;
-    }
   }
   .sort-menu {
     position: fixed;
@@ -544,7 +560,69 @@
     gap: 5px;
   }
   /* macOS: without the sidebar the window buttons sit over the toolbar. */
-  :global(:root[data-platform='mac']) .toolbar.bare {
-    padding-left: 78px;
+  .brand {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: 100%;
+    margin-left: -8px;
+    padding: 0 6px 0 8px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    font-size: 15px;
+  }
+  /* As wide as the sidebar below it, with its edge continuing up. */
+  .brand.wide {
+    width: var(--sidebar-w);
+    border-right: 1px solid var(--line);
+    background: var(--band-side);
+  }
+  .toolbar.over .brand {
+    background: transparent;
+    border-color: transparent;
+  }
+  .brand .name {
+    margin-left: 4px;
+  }
+  .gear {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    color: var(--fg-faint);
+  }
+  .gear:hover {
+    background: var(--bg-sunken);
+    color: var(--fg);
+  }
+  .gear.dot::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .demo {
+    margin-left: 8px;
+    padding: 1px 6px;
+    border-radius: 5px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--fg-faint);
+    background: var(--bg-sunken);
+  }
+  .apps-btn {
+    padding: 0 4px;
+  }
+  .apps-btn.on {
+    box-shadow: inset 0 0 0 1.5px var(--accent);
   }
 </style>

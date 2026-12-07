@@ -10,11 +10,10 @@
   import SmartRow from './SmartRow.svelte';
   import Icon from './Icon.svelte';
   import { basename } from '../core/paths';
-  import Settings from './Settings.svelte';
   import PlaceIcon from './PlaceIcon.svelte';
+  import AppGlyph from './AppGlyph.svelte';
   import { placeHue, placeKind } from '../core/placekind';
   import { launcher } from '../state/launcher.svelte';
-  import { updates } from '../state/updates.svelte';
   import { t, tn, loc } from '../i18n/index.svelte';
 
   const homeEntry = $derived<Entry>({
@@ -36,10 +35,22 @@
   );
 
   /** New project being named (null: no input), project being renamed, project asking to confirm deletion. */
+  /** The drop zones as a menu under their button (drop files on a zone, click a folder zone to open it). */
+  let zonesOpen = $state<boolean>(store.get('zonesOpen', false));
+  function toggleZones() {
+    zonesOpen = !zonesOpen;
+    store.set('zonesOpen', zonesOpen);
+  }
+  const zones = $derived(app.gridConfig.cells.map((c, i) => ({ c, i })).filter((x) => !!x.c));
+
+  /** A click on anything else in the sidebar puts the launcher strip away. */
+  function closeLauncher(e: MouseEvent) {
+    if (launcher.open && !(e.target as HTMLElement).closest('.programs')) launcher.toggle(false);
+  }
+
   let naming = $state<string | null>(null);
   let renaming = $state<string | null>(null);
   let deleting = $state<string | null>(null);
-  let settingsOpen = $state(false);
   /** Smart folder being named (null: no input) or renamed. */
   let smartNaming = $state<string | null>(null);
 
@@ -104,17 +115,7 @@
   }
 </script>
 
-<aside class="sidebar">
-  <div class="brand" data-tauri-drag-region>
-    <button class="gear burger" onclick={() => app.toggleSidebar()} title={t('sidebar.hide')} aria-label={t('sidebar.hide')}><Icon name="menu" size={15} /></button>
-    brausa
-    {#if app.backend.name === 'demo'}<span class="demo" title={t('sidebar.demoHint')}>Demo</span>{/if}
-    <span class="grow"></span>
-    <button class="gear" class:dot={!!updates.available} title={t('settings.title')} aria-label={t('settings.title')} onclick={() => (settingsOpen = !settingsOpen)}>
-      <Icon name="gear" size={14} />
-    </button>
-  </div>
-  {#if settingsOpen}<Settings onclose={() => (settingsOpen = false)} />{/if}
+<aside class="sidebar" onclickcapture={closeLauncher}>
 
   <div class="grp" style:--g="212">
   <div class="section with-action places-head" class:hit={drag.active && drag.hit?.kind === 'places'} data-drop="places">
@@ -196,10 +197,48 @@
   </div>
 
   <button class="programs" class:on={launcher.open} aria-pressed={launcher.open} title={t('launcher.toggle')} onclick={() => launcher.toggle()}>
-    <PlaceIcon kind="apps" hue={186} size={20} />
+    <AppGlyph size={20} />
     <span class="pname">{t('apps.title')}</span>
     <Icon name={launcher.open ? 'chevronDown' : 'chevron'} size={12} />
   </button>
+
+  <button
+    class="programs zones-btn"
+    class:on={zonesOpen}
+    class:hit={drag.hit?.kind === 'grid-trigger'}
+    aria-pressed={zonesOpen}
+    data-drop="grid-trigger"
+    title={t('toolbar.dropHint')}
+    onclick={toggleZones}
+  >
+    <PlaceIcon kind="downloads" hue={28} size={20} />
+    <span class="pname">{t('toolbar.drop')}</span>
+    <Icon name={zonesOpen ? 'chevronDown' : 'chevron'} size={12} />
+  </button>
+  {#if zonesOpen}
+    <div class="zones">
+      {#each zones as { c, i } (i)}
+        {#if c}
+          <button
+            class="zone"
+            class:hit={drag.hit?.kind === 'grid-cell' && drag.hit.cell === i}
+            data-drop="grid-cell"
+            data-cell={i}
+            style:--c={c.tag ? tagColor(c.tag) : 'var(--accent)'}
+            title={c.path ?? '#' + c.tag}
+            onclick={() => c.path && app.navigate(c.path)}
+          >
+            <Icon name={c.tag ? 'tag' : 'folder'} size={14} />
+            <span class="pname">{c.label}</span>
+          </button>
+        {/if}
+      {/each}
+      <button class="zone edit" onclick={() => (app.gridEditorOpen = true)}>
+        <Icon name="gear" size={13} />
+        <span class="pname">{t('sidebar.zonesEdit')}</span>
+      </button>
+    </div>
+  {/if}
 
   <div class="grp" style:--g="40">
   <div class="section with-action" title={t('sidebar.projectsEmpty')}>
@@ -443,54 +482,69 @@
     background: linear-gradient(90deg, hsl(186 70% 50% / calc(var(--wash) * 1.4)), hsl(186 70% 50% / calc(var(--wash) * 0.3)));
     box-shadow: inset 0 0 0 1px hsl(186 60% 50% / calc(var(--wash) * 2));
   }
+  .programs.zones-btn {
+    margin-top: 4px;
+    background: linear-gradient(90deg, hsl(28 80% 55% / calc(var(--wash) * 1.4)), hsl(28 80% 55% / calc(var(--wash) * 0.3)));
+    box-shadow: inset 0 0 0 1px hsl(28 70% 50% / calc(var(--wash) * 2));
+  }
+  .programs.zones-btn:hover,
+  .programs.zones-btn.on {
+    background: linear-gradient(90deg, hsl(28 80% 55% / calc(var(--wash) * 2.6)), hsl(28 80% 55% / calc(var(--wash) * 0.8)));
+  }
+  .programs.zones-btn.hit {
+    background: var(--accent);
+    color: #fff;
+  }
+  :global(body.dragging) .zones-btn {
+    box-shadow: inset 0 0 0 1.5px var(--accent);
+  }
+  .zones {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 4px 0 2px 12px;
+  }
+  .zone {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 8px;
+    font-size: 14px;
+    color: var(--fg);
+    text-align: left;
+  }
+  .zone :global(svg) {
+    color: var(--c);
+    flex: none;
+  }
+  .zone:hover {
+    background: var(--bg-sunken);
+  }
+  :global(body.dragging) .zone:not(.edit) {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent);
+  }
+  .zone.hit {
+    background: var(--c);
+    color: #fff;
+  }
+  .zone.hit :global(svg) {
+    color: #fff;
+  }
+  .zone.edit {
+    color: var(--fg-muted);
+    font-size: 13px;
+  }
   .programs:hover,
   .programs.on {
     background: linear-gradient(90deg, hsl(186 70% 50% / calc(var(--wash) * 2.6)), hsl(186 70% 50% / calc(var(--wash) * 0.8)));
   }
-  .brand {
-    height: var(--toolbar-h);
-    display: flex;
-    align-items: center;
-    padding-left: 8px;
-    font-weight: 650;
-    letter-spacing: -0.02em;
-    font-size: 15px;
-  }
-  .gear {
-    position: relative;
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    margin-right: 2px;
-    border-radius: 6px;
-    color: var(--fg-faint);
-  }
-  .gear:hover {
-    background: var(--bg-sunken);
-    color: var(--fg);
-  }
-  .gear.dot::after {
-    content: '';
-    position: absolute;
-    top: 3px;
-    right: 3px;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--accent);
-  }
-  .demo {
-    margin-left: 8px;
-    padding: 1px 6px;
-    border-radius: 5px;
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--fg-faint);
-    background: var(--bg-sunken);
-  }
+
+
+
+
+
   .section {
     margin: 14px 8px 6px;
     font-size: 11px;
