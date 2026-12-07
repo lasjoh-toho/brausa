@@ -133,8 +133,11 @@ jobs:
           cp packaging/LIESMICH-macOS.txt "$stage/LIES MICH.txt"
           cp packaging/README-macOS.txt "$stage/READ ME.txt"
           rm "$dmg"
+          # hdiutil guesses the image size from the folder and sometimes guesses too small
+          # ("No space left on device" while copying the app): give it the size, with room to spare.
+          mb=$(( $(du -sm "$stage" | cut -f1) * 13 / 10 + 20 ))
           for i in 1 2 3; do
-            hdiutil create -volname brausa -srcfolder "$stage" -ov -format UDZO "$dmg" && break
+            hdiutil create -volname brausa -srcfolder "$stage" -size "${mb}m" -ov -format UDZO "$dmg" && break
             sleep 5
           done
           test -f "$dmg"
