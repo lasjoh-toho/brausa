@@ -6,6 +6,7 @@
   import './textlayer.css';
   import { app } from '../state/app.svelte';
   import { t } from '../i18n/index.svelte';
+  import { cancelled as wasCancelled, openPdf, pageNote, pageSizes, pdfError } from '../core/pdfload';
 
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -26,17 +27,13 @@
     (async () => {
       try {
         const data = new Uint8Array(await app.backend.fileData(p));
-        const d = await pdfjs.getDocument({ data }).promise;
-        const s: { w: number; h: number }[] = [];
-        for (let i = 1; i <= d.numPages; i++) {
-          const v = (await d.getPage(i)).getViewport({ scale: 1 });
-          s.push({ w: v.width, h: v.height });
-        }
+        const d = await openPdf(data);
+        const s = await pageSizes(d);
         if (cancelled) return void d.destroy();
         sizes = s;
         pdf = d;
       } catch (e) {
-        if (!cancelled) error = String(e).replace(/^Error: /, '');
+        if (!cancelled) error = pdfError(e);
       }
     })();
     return () => {
@@ -55,7 +52,12 @@
       const key = `${args.n}@${args.scale}`;
       if (!pdf || done === key) return;
       done = key;
-      const p = await pdf.getPage(args.n);
+      let p;
+      try {
+        p = await pdf.getPage(args.n);
+      } catch {
+        return pageNote(node, t('pdf.pageFailed', { n: args.n }));
+      }
       const vp = p.getViewport({ scale: args.scale });
       const dpr = window.devicePixelRatio || 1;
       const canvas = document.createElement('canvas');
@@ -65,13 +67,15 @@
       canvas.style.height = `${vp.height}px`;
       try {
         await p.render({ canvas, viewport: p.getViewport({ scale: args.scale * dpr }) }).promise;
-      } catch {
-        return;
+      } catch (e) {
+        // Drawn as far as it went: better part of a page than none.
+        if (wasCancelled(e)) return;
       }
       const text = document.createElement('div');
       text.className = 'textLayer';
       node.replaceChildren(canvas, text);
-      await new pdfjs.TextLayer({ textContentSource: p.streamTextContent(), container: text, viewport: vp }).render();
+      // Without selectable text the page still shows.
+      await new pdfjs.TextLayer({ textContentSource: p.streamTextContent(), container: text, viewport: vp }).render().catch(() => {});
     }
     return {
       update(a: { n: number; scale: number }) {
@@ -86,7 +90,8 @@
 
 <div class="pdf" bind:this={scroller} bind:clientWidth={width}>
   {#if error}
-    <p class="msg">{error}</p>
+    <p class="msg">{error === 'password' ? t('pdf.password') : error === 'invalid' ? t('pdf.invalid') : t('pdf.failed', { error })}</p>
+    <button class="btn" onclick={() => void app.backend.openDefault(path)}>{t('pdf.openDefault')}</button>
   {:else if !pdf}
     <p class="msg">{t('pdf.loading')}</p>
   {:else}

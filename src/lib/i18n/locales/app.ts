@@ -1,6 +1,6 @@
 // Toasts and dialogs from the central app state.
 export const de = {
-  coverExit: 'Vollbild beenden: Maus hierher (auch mit Dateien, um sie woanders abzulegen)',
+  coverExit: 'Vollbild beenden: klicken (oder Dateien hierher ziehen, um sie woanders abzulegen)',
   quoted: '„{name}“',
   projectDeleted: 'Projekt „{name}“ gelöscht. Die Dateien selbst bleiben, wo sie sind.',
   'addedToProject.one': '{n} Objekt zu „{name}“ hinzugefügt',
@@ -53,7 +53,7 @@ export const de = {
 };
 
 export const en: typeof de = {
-  coverExit: 'End full screen: move the mouse here (also with files, to drop them elsewhere)',
+  coverExit: 'End full screen: click (or drag files here to drop them elsewhere)',
   quoted: '“{name}”',
   projectDeleted: 'Project “{name}” deleted. The files themselves stay where they are.',
   'addedToProject.one': '{n} item added to “{name}”',

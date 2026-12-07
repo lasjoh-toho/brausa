@@ -276,6 +276,8 @@ export interface Backend {
   onCover(handler: (covering: boolean) => void): Promise<void>;
   /** End covering the screen: brausa steps aside. */
   uncover(): Promise<void>;
+  /** Free height at the top of the screen brausa covers (the camera notch of newer MacBooks), else 0. */
+  coverInset(): Promise<number>;
   /** Heartbeat for the core's watchdog: the interface responds and shows `view`. */
   alive(view: string): Promise<void>;
   /** The view that hung last time (then start in a plain view), reported once. */

@@ -4,6 +4,7 @@
  */
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { app } from './app.svelte';
+import { panels } from './panels.svelte';
 import type { MapInfo } from '../backend/types';
 import {
   activeStory,
@@ -120,9 +121,12 @@ class BoardState {
     store.set('boardMode', mode);
   }
 
-  togglePanel() {
-    this.panelOpen = !this.panelOpen;
-    store.set('boardPanel', this.panelOpen);
+  togglePanel(open = !this.panelOpen) {
+    if (open === this.panelOpen) return;
+    this.panelOpen = open;
+    store.set('boardPanel', open);
+    if (open) panels.opened('files');
+    else panels.closed('files');
   }
 
   // ---------------------------------------------------------------- stories (presentation paths)
@@ -132,8 +136,10 @@ class BoardState {
   }
 
   toggleStories(open = !this.storiesOpen) {
+    if (open === this.storiesOpen) return;
     this.storiesOpen = open;
-    if (open) this.toggleNotes(false);
+    if (open) panels.opened('stories');
+    else panels.closed('stories');
   }
 
   /** Selected cards (or, with none, the current view) become stops of the shown story. */
@@ -267,9 +273,11 @@ class BoardState {
   // ---------------------------------------------------------------- notes & snippets thread
 
   toggleNotes(open = !this.notesOpen) {
+    if (open === this.notesOpen) return;
     this.notesOpen = open;
     store.set('boardNotes', open);
-    if (open) this.storiesOpen = false;
+    if (open) panels.opened('notes');
+    else panels.closed('notes');
   }
 
   async loadNotes() {
@@ -642,3 +650,6 @@ class BoardState {
 }
 
 export const board = new BoardState();
+panels.register('files', () => board.panelOpen, () => board.togglePanel(false));
+panels.register('notes', () => board.notesOpen, () => board.toggleNotes(false));
+panels.register('stories', () => board.storiesOpen, () => board.toggleStories(false));

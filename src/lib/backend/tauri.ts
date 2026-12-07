@@ -183,6 +183,10 @@ export class TauriBackend implements Backend {
     return invoke<void>('tray_hide');
   }
 
+  coverInset() {
+    return invoke<number>('cover_inset');
+  }
+
   private dragIcon: string | null = null;
   async dragOut(paths: string[]) {
     // Opened from the menu-bar icon over the whole screen: brausa steps aside for the drop.

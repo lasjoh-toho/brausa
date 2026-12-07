@@ -1016,6 +1016,18 @@ fn tray_hide(app: AppHandle) {
     let _ = app;
 }
 
+/// The free height at the top of the screen (the notch) while brausa covers it, in CSS pixels.
+#[tauri::command]
+fn cover_inset(app: AppHandle) -> f64 {
+    #[cfg(desktop)]
+    return tray::top_inset(&app);
+    #[cfg(not(desktop))]
+    {
+        let _ = app;
+        0.0
+    }
+}
+
 /// The program's own icon as an image file (made once, kept in the cache).
 #[tauri::command]
 async fn app_icon(app: AppHandle, program: String) -> Option<String> {
@@ -1169,6 +1181,7 @@ pub fn run() {
             dock_drops,
             tray_drag_out,
             tray_hide,
+            cover_inset,
             launch_app,
             reveal,
             libraries,

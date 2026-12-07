@@ -1,6 +1,6 @@
 [package]
 name = "brausa"
-version = "0.27.1"
+version = "0.28.0"
 description = "Plattformunabhängiger visueller Datei-Browser"
 edition = "2021"
 license = "MIT"
@@ -42,6 +42,10 @@ opt-level = 2
 
 [dev-dependencies]
 tempfile = "3"
+
+# macOS: the window's fade and the screen's notch (see tray.rs).
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
 
 # Linux: the web panel's webview is laid over brausa in a GtkOverlay (see web.rs).
 [target.'cfg(target_os = "linux")'.dependencies]

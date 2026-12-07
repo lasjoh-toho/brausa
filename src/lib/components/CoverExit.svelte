@@ -1,34 +1,22 @@
 <script lang="ts">
   /**
    * While brausa covers the screen (opened from the menu-bar icon), a cat sits at
-   * the top middle of the window: the mouse on it ends covering, and files
-   * dragged onto it go along, so they can be dropped wherever they belong.
+   * the top middle of the window, below the camera notch: a click on it ends
+   * covering. Files dragged onto it go along (no click needed while holding
+   * something), so they can be dropped wherever they belong.
    */
   import { fly } from 'svelte/transition';
   import { app } from '../state/app.svelte';
-  import { drag } from '../state/drag.svelte';
   import { t } from '../i18n/index.svelte';
-
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  function enter() {
-    // A short pause, so passing over it on the way to the toolbar does not count.
-    if (drag.active) return;
-    timer = setTimeout(() => void app.backend.uncover(), 250);
-  }
-  function leave() {
-    if (timer) clearTimeout(timer);
-    timer = null;
-  }
 </script>
 
 {#if app.covering}
   <button
     class="cover-exit"
     data-cover-exit
+    style:top="{app.coverInset}px"
     title={t('app.coverExit')}
     aria-label={t('app.coverExit')}
-    onpointerenter={enter}
-    onpointerleave={leave}
     onclick={() => void app.backend.uncover()}
     transition:fly={{ y: -10, duration: 160 }}
   >
@@ -47,7 +35,6 @@
 <style>
   .cover-exit {
     position: fixed;
-    top: 0;
     left: 50%;
     z-index: 200;
     display: grid;
@@ -60,6 +47,7 @@
     box-shadow:
       0 4px 14px rgba(0, 0, 0, 0.18),
       0 0 0 1px var(--line);
+    cursor: pointer;
   }
   .cover-exit:hover,
   :global(body.dragging) .cover-exit {

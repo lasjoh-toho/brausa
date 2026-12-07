@@ -9,8 +9,11 @@
   import StoryPanel from './StoryPanel.svelte';
   import Icon from './Icon.svelte';
   import { t } from '../i18n/index.svelte';
+  import type { Instead } from '../state/panels.svelte';
 
   /** Maps belong to a project: the open one, one holding this folder, or the last one used. */
+  /** A board panel in place of the map (right click on its button): the map hides, the panel takes its room. */
+  let { instead = null }: { instead?: Instead | null } = $props();
   const project = $derived(app.boardProject);
   let naming = $state('');
 
@@ -28,7 +31,7 @@
   });
 </script>
 
-<div class="pb">
+<div class="pb" class:no-map={!!instead && !!project} data-instead={instead?.id} data-side={instead?.side}>
   {#if !project}
     <div class="empty">
       <Icon name="nodes" size={28} />
@@ -65,6 +68,27 @@
     flex: 1;
     min-height: 0;
     display: flex;
+  }
+  .pb.no-map > :global(:first-child) {
+    display: none;
+  }
+  .pb[data-instead='files'] > :global(aside.panel),
+  .pb[data-instead='notes'] > :global(aside.thread),
+  .pb[data-instead='stories'] > :global(aside.stories) {
+    flex: 1;
+    width: auto !important;
+    max-width: none;
+    min-width: 0;
+  }
+  .pb[data-side='left'][data-instead='files'] > :global(aside.panel),
+  .pb[data-side='left'][data-instead='notes'] > :global(aside.thread),
+  .pb[data-side='left'][data-instead='stories'] > :global(aside.stories) {
+    order: -1;
+  }
+  .pb[data-side='right'][data-instead='files'] > :global(aside.panel),
+  .pb[data-side='right'][data-instead='notes'] > :global(aside.thread),
+  .pb[data-side='right'][data-instead='stories'] > :global(aside.stories) {
+    order: 5;
   }
   .empty {
     flex: 1;

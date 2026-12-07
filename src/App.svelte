@@ -39,9 +39,19 @@
   import { wikis } from './lib/state/wikis.svelte';
   import { board } from './lib/state/board.svelte';
   import { t } from './lib/i18n/index.svelte';
+  import { panels } from './lib/state/panels.svelte';
+  import PanelPlace from './lib/components/PanelPlace.svelte';
 
   let toolbar = $state<Toolbar>();
   let accent = $state<{ color: string; light: boolean } | null>(null);
+  /** A panel in place of the Finder (right click on its button): shown here in this view, on which side. */
+  const instead = $derived.by(() => {
+    const i = panels.instead;
+    if (!i || !panels.isOpen(i.id) || app.presenting) return null;
+    const board = app.view === 'board';
+    const here = i.id === 'web' || (board ? i.id !== 'side' : i.id === 'side');
+    return here ? i : null;
+  });
   const tagTargets = $derived(app.tagSource === 'staging' ? app.staging : app.selectedEntries);
 
   // A search also looks below the folder (or everywhere) for matching names.
@@ -58,6 +68,7 @@
 
   onMount(() => {
     app.init();
+    panels.tidy();
     updates.startup();
   });
 
@@ -139,13 +150,20 @@
 
 <svelte:window onkeydown={key} onpointerdowncapture={pointer} />
 
-<div class="app">
+<div class="app" class:covered={app.covering} class:aqua-in={app.coverAnim === 'in'} class:aqua-out={app.coverAnim === 'out'} style:--cover-top="{app.covering ? app.coverInset : 0}px">
   {#if app.sidebarOpen && !app.presenting}<Sidebar />{/if}
   <main>
     {#if !app.presenting}<Toolbar bind:this={toolbar} {accent} />{/if}
     {#if !app.presenting && launcher.open}<LauncherBar />{/if}
-    <div class="work">
-      {#if app.view === 'board'}<ProjectBoard />{:else if app.view === 'leinwand' && !app.dupes}<Leinwand />{:else}<Canvas />{/if}
+    <div
+      class="work"
+      class:no-finder={instead && (instead.id === 'side' || instead.id === 'web')}
+      class:board-right={instead && instead.side === 'right' && instead.id !== 'side' && instead.id !== 'web'}
+      class:instead-left={instead?.side === 'left'}
+      class:instead-right={instead?.side === 'right'}
+      data-instead={instead?.id}
+    >
+      {#if app.view === 'board'}<ProjectBoard instead={instead && instead.id !== 'web' && instead.id !== 'side' ? instead : null} />{:else if app.view === 'leinwand' && !app.dupes}<Leinwand />{:else}<Canvas />{/if}
       {#if launcher.open && launcher.spread && !app.presenting}<Launcher stack={launcher.spread} />{/if}
       {#if app.pane && app.view !== 'board'}<SidePane />{/if}
       {#if web.open}<WebPane />{/if}
@@ -168,6 +186,7 @@
   {#if app.menu}<ContextMenu onTag={() => (app.tagSource = 'selection')} onPreview={openPreview} />{/if}
   {#if app.dialog}<Confirm />{/if}
   {#if app.batchRenaming}<BatchRename />{/if}
+  <PanelPlace />
   <CoverExit />
   <Toasts />
   <Busy />
@@ -179,6 +198,33 @@
     position: relative;
     display: flex;
     height: 100vh;
+    /* Covering the screen: the camera notch stays free above the bar. */
+    padding-top: var(--cover-top, 0px);
+    transform-origin: 50% 0;
+  }
+  .app.covered {
+    background: var(--band-bar, var(--bg-elev));
+  }
+  /* Opened from the menu-bar icon: zooms in from the top, and back again (as windows did in Aqua). */
+  .app.aqua-in {
+    animation: aqua-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .app.aqua-out {
+    animation: aqua-out 0.2s ease-in forwards;
+  }
+  @keyframes aqua-in {
+    from {
+      transform: scale(0.08);
+      border-radius: 40px;
+      opacity: 0.4;
+    }
+  }
+  @keyframes aqua-out {
+    to {
+      transform: scale(0.08);
+      border-radius: 40px;
+      opacity: 0;
+    }
   }
   main {
     position: relative;
@@ -196,5 +242,26 @@
   .work > :global(:first-child) {
     flex: 1;
     min-width: 0;
+  }
+  /* A panel in place of the Finder: it takes the Finder's room, left or right of the other panel. */
+  .work.no-finder > :global(:first-child) {
+    display: none;
+  }
+  .work[data-instead='side'] > :global(aside.pane),
+  .work[data-instead='web'] > :global(aside.web) {
+    flex: 1;
+    width: auto !important;
+    min-width: 0;
+  }
+  .work.no-finder.instead-left[data-instead='side'] > :global(aside.pane),
+  .work.no-finder.instead-left[data-instead='web'] > :global(aside.web) {
+    order: -1;
+  }
+  .work.no-finder.instead-right[data-instead='side'] > :global(aside.pane),
+  .work.no-finder.instead-right[data-instead='web'] > :global(aside.web) {
+    order: 5;
+  }
+  .work.board-right > :global(:first-child) {
+    order: 5;
   }
 </style>
