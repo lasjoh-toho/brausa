@@ -83,6 +83,7 @@
   class="canvas"
   class:hit={canvasHit}
   class:panes={(app.view === 'panes' || app.view === 'table') && !app.dupes}
+  class:dotted={app.view === 'map' && !app.dupes}
   bind:this={el}
   data-drop="canvas"
   data-autoscroll
@@ -216,9 +217,13 @@
     overflow: auto;
     padding: 14px 16px 104px;
     outline: none;
+    background: var(--band-work);
+    transition: box-shadow 0.15s;
+  }
+  /* Grid dots only on a canvas (the map), not behind lists and tiles. */
+  .canvas.dotted {
     background: var(--band-work) var(--work-dots) 0 0 / 22px 22px;
     background-attachment: local;
-    transition: box-shadow 0.15s;
   }
   /* Three-panel and table view: the list (and preview) scroll on their own. */
   .canvas.panes {

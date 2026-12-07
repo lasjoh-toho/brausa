@@ -197,8 +197,7 @@
     z-index: 20;
     overflow-y: auto;
     padding: 20px 28px 110px;
-    background: var(--band-work) var(--work-dots) 0 0 / 22px 22px;
-    background-attachment: local;
+    background: var(--band-work);
     animation: spread-in 0.18s ease-out;
   }
   @keyframes spread-in {

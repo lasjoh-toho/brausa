@@ -1,5 +1,6 @@
 <script lang="ts">
   import { panels } from '../state/panels.svelte';
+  import CoverExit from './CoverExit.svelte';
   import { app } from '../state/app.svelte';
   import { drag } from '../state/drag.svelte';
   import { crumbs, relativeTo } from '../core/paths';
@@ -73,9 +74,10 @@
   }
 
   let searchEl: HTMLInputElement;
+  /** ⌘F or its button: an empty search field, ready to type. */
   export function focusSearch() {
+    app.search = '';
     searchEl?.focus();
-    searchEl?.select();
   }
 
   function onSearchKey(e: KeyboardEvent) {
@@ -182,8 +184,10 @@
       placeholder={app.searchMode === 'select' ? t('toolbar.selectPlaceholder') : app.contentSearch ? t('toolbar.docsPlaceholder') : t('toolbar.searchPlaceholder')}
       spellcheck="false"
     />
-    <kbd>{modLabel}F</kbd>
+    <button class="kbd" onclick={focusSearch} title={t('toolbar.clearSearch')} aria-label={t('toolbar.clearSearch')}>{modLabel}F</button>
   </div>
+
+  <CoverExit />
 
   <div class="seg" role="tablist">
     {#each views as v (v.id)}
@@ -308,17 +312,6 @@
     aria-label={t('toolbar.pane')}
   >
     <Icon name="split" size={15} />
-  </button>
-  <button
-    class="btn icon drop-trigger"
-    class:hot={drag.active}
-    class:hit={drag.hit?.kind === 'grid-trigger'}
-    data-drop="grid-trigger"
-    onclick={() => (app.gridEditorOpen = true)}
-    title={t('toolbar.dropHint')}
-    aria-label={t('toolbar.drop')}
-  >
-    <Icon name="dropIn" size={16} />
   </button>
   <button class="btn icon" class:on={!!app.tagSource} onclick={() => app.openTags()} title={t('toolbar.tagHint')} aria-label={t('toolbar.tags')}>
     <Icon name="tag" size={15} />
@@ -458,6 +451,7 @@
     display: grid;
     color: inherit;
   }
+  /* Stands out from the bar: a light field with a frame (dark in dark modes). */
   .search {
     display: flex;
     align-items: center;
@@ -465,13 +459,32 @@
     flex: 0 1 260px;
     min-width: 150px;
     height: 30px;
-    padding: 0 8px;
+    padding: 0 4px 0 8px;
     border-radius: 8px;
-    background: var(--bg-sunken);
+    background: var(--bg);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--fg) 22%, transparent),
+      inset 0 1px 2px rgba(0, 0, 0, 0.08);
     transition: box-shadow 0.15s;
   }
   .search:focus-within {
-    box-shadow: 0 0 0 2px var(--accent-soft);
+    box-shadow:
+      inset 0 0 0 1.5px var(--accent),
+      0 0 0 3px var(--accent-soft);
+  }
+  .search .kbd {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 1px solid var(--line);
+    color: var(--fg-muted);
+    background: var(--bg-sunken);
+    cursor: pointer;
+  }
+  .search .kbd:hover {
+    color: var(--fg);
+    border-color: var(--fg-muted);
   }
   .search.select {
     box-shadow: inset 0 0 0 1.5px var(--accent);
@@ -493,20 +506,6 @@
   .zoom {
     width: 80px;
     accent-color: var(--fg-muted);
-  }
-  .drop-trigger.hot {
-    color: var(--accent);
-    box-shadow: inset 0 0 0 1.5px var(--accent);
-    animation: pulse 1.2s ease-in-out infinite;
-  }
-  .drop-trigger.hit {
-    background: var(--accent);
-    color: #fff;
-  }
-  @keyframes pulse {
-    50% {
-      box-shadow: inset 0 0 0 1.5px transparent;
-    }
   }
   .sort-menu {
     position: fixed;

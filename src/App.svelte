@@ -14,7 +14,6 @@
   import { launcher } from './lib/state/launcher.svelte';
   import Canvas from './lib/components/Canvas.svelte';
   import Tray from './lib/components/Tray.svelte';
-  import CoverExit from './lib/components/CoverExit.svelte';
   import DropBar from './lib/components/DropBar.svelte';
   import DropGrid from './lib/components/DropGrid.svelte';
   import DragGhost from './lib/components/DragGhost.svelte';
@@ -187,7 +186,6 @@
   {#if app.dialog}<Confirm />{/if}
   {#if app.batchRenaming}<BatchRename />{/if}
   <PanelPlace />
-  <CoverExit />
   <Toasts />
   <Busy />
   <DragGhost />
