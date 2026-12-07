@@ -7,6 +7,7 @@ import type { Entry, MetaPatch, TransferMode } from '../core/types';
 import type { Backend } from '../backend';
 import { WALK_LIMIT, type DirSize, type IndexReport, type LibraryInfo, type MediaInfo, type OsDrag } from '../backend/types';
 import { createBackend } from '../backend';
+import { panels } from './panels.svelte';
 
 /** What the interface showed when it last reported to the watchdog. */
 export interface Stuck {
@@ -423,6 +424,20 @@ class AppState {
   shownElsewhere = $state.raw<Entry[]>([]);
   /** brausa covers the screen, opened from the menu-bar icon (a cat at the top ends it). */
   covering = $state(false);
+  /** Free height at the top of the covered screen (the camera notch): the bar starts below it. */
+  coverInset = $state(0);
+  /** brausa comes or goes over the whole screen: zooms in from the icon, or back to it (as in Aqua). */
+  coverAnim = $state<'in' | 'out' | null>(null);
+  private coverAnimTimer: ReturnType<typeof setTimeout> | null = null;
+  private onCovering(c: boolean) {
+    if (c !== this.covering) {
+      this.coverAnim = c ? 'in' : 'out';
+      if (this.coverAnimTimer) clearTimeout(this.coverAnimTimer);
+      this.coverAnimTimer = setTimeout(() => (this.coverAnim = null), 320);
+    }
+    this.covering = c;
+    if (c) void this.backend.coverInset().then((n) => (this.coverInset = n)).catch(() => {});
+  }
   selectedEntries = $derived.by(() => {
     const seen = new Set<string>();
     const out: Entry[] = [];
@@ -456,7 +471,7 @@ class AppState {
     if (this.project) await this.refresh();
     await this.backend.onIndexReport((r) => this.onIndexReport(r));
     await this.backend.onOsDrag((e) => void this.onOsDrag(e));
-    void this.backend.onCover((c) => (this.covering = c));
+    void this.backend.onCover((c) => this.onCovering(c));
     // Files dropped on the Dock icon go to the Ablage.
     void this.backend.onDockDrop(async (paths) => {
       const items = await this.backend.entries(paths).catch(() => []);
@@ -1569,8 +1584,11 @@ class AppState {
   }
 
   setPane(path: string | null) {
+    const was = !!this.pane;
     this.pane = path;
     store.set('pane', path);
+    if (path && !was) panels.opened('side');
+    if (!path) panels.closed('side');
   }
 
   private async afterFsChange() {
@@ -1603,3 +1621,4 @@ class AppState {
 }
 
 export const app = new AppState();
+panels.register('side', () => !!app.pane, () => app.setPane(null));

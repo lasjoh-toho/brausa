@@ -219,6 +219,19 @@ pub fn ephemeral(title: &str) -> bool {
 }
 
 /// `user:password` for HTTP basic authentication.
+/// The read-only "Lese-Fassung" of index.php (store.php's companion) holds most tiddlers without
+/// their text: the address of its full version, from `$:/lite/info`.
+pub fn lite_full(web: &BTreeMap<String, Fields>) -> Option<String> {
+    let info: Value = serde_json::from_str(web.get("$:/lite/info")?.get("text")?).ok()?;
+    info.get("full")?.as_str().filter(|s| !s.is_empty()).map(str::to_string)
+}
+
+/// A tiddler of a lazily loading page (`_is_skinny`, or an image the lite page loads from
+/// `?raw=`): not the tiddler itself, never to be taken over.
+pub fn skinny(f: &Fields) -> bool {
+    f.contains_key("_is_skinny") || f.get("_canonical_uri").is_some_and(|u| u.contains("?raw="))
+}
+
 pub fn basic_auth(user: &str, password: &str) -> String {
     const A: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let bytes = format!("{user}:{password}").into_bytes();
@@ -235,6 +248,24 @@ pub fn basic_auth(user: &str, password: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lite_page() {
+        let mut web = BTreeMap::new();
+        let mut info = Fields::new();
+        info.insert("title".into(), "$:/lite/info".into());
+        info.insert("text".into(), r#"{"version":"1","full":"/geschichte/index.php?e=y"}"#.into());
+        web.insert("$:/lite/info".to_string(), info);
+        assert_eq!(lite_full(&web).as_deref(), Some("/geschichte/index.php?e=y"));
+        let mut f = Fields::new();
+        f.insert("_is_skinny".into(), "".into());
+        assert!(skinny(&f));
+        f.clear();
+        f.insert("_canonical_uri".into(), "/x/index.php?raw=Bild".into());
+        assert!(skinny(&f));
+        f.insert("_canonical_uri".into(), "bilder/bild.png".into());
+        assert!(!skinny(&f));
+    }
 
     #[test]
     fn the_wikis_look_comes_along_session_state_does_not() {

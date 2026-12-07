@@ -1,5 +1,6 @@
 <script lang="ts">
   import { board } from '../state/board.svelte';
+  import { panels } from '../state/panels.svelte';
   import Icon from './Icon.svelte';
   import { t } from '../i18n/index.svelte';
 </script>
@@ -13,11 +14,11 @@
   </button>
 </div>
 {#if board.mode === 'map'}
-  <button class="btn icon" class:on={board.storiesOpen} onclick={() => board.toggleStories()} title={t('board.story.title')}>
+  <button class="btn icon" class:on={board.storiesOpen} onclick={() => board.toggleStories()} oncontextmenu={(e) => panels.showMenu('stories', e, () => board.toggleStories(true))} title={t('board.story.title')}>
     <Icon name="play" size={14} />
   </button>
 {/if}
-<button class="btn icon" class:on={board.notesOpen} onclick={() => board.toggleNotes()} title={t('board.notes.title')}>
+<button class="btn icon" class:on={board.notesOpen} onclick={() => board.toggleNotes()} oncontextmenu={(e) => panels.showMenu('notes', e, () => board.toggleNotes(true))} title={t('board.notes.title')}>
   <Icon name="doc" size={15} />{#if board.notes.length}<span class="badge">{board.notes.length}</span>{/if}
 </button>
 

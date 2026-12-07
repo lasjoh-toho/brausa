@@ -20,6 +20,7 @@
   import FindBar from './FindBar.svelte';
   import { findAll, matchRanges } from '../core/textsearch';
   import { t } from '../i18n/index.svelte';
+  import { cancelled as wasCancelled, openPdf, pageNote, pageSizes, pdfError } from '../core/pdfload';
 
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -65,13 +66,8 @@
     try {
       if (k === 'pdf') {
         const data = new Uint8Array(await app.backend.fileData(path));
-        const d = await pdfjs.getDocument({ data }).promise;
-        const s: { w: number; h: number }[] = [];
-        for (let i = 1; i <= d.numPages; i++) {
-          const v = (await d.getPage(i)).getViewport({ scale: 1 });
-          s.push({ w: v.width, h: v.height });
-        }
-        sizes = s;
+        const d = await openPdf(data);
+        sizes = await pageSizes(d);
         pdf = d;
       } else {
         const text = await app.backend.readText(path);
@@ -84,7 +80,7 @@
               : `<pre>${text.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</pre>`;
       }
     } catch (e) {
-      error = String(e).replace(/^Error: /, '');
+      error = k === 'pdf' ? pdfError(e) : String(e).replace(/^Error: /, '');
     } finally {
       loading = false;
     }
@@ -117,7 +113,12 @@
       if (!pdf || done === key) return;
       done = key;
       task?.cancel();
-      const p = await pdf.getPage(args.n);
+      let p;
+      try {
+        p = await pdf.getPage(args.n);
+      } catch {
+        return pageNote(node, t('pdf.pageFailed', { n: args.n }));
+      }
       const vp = p.getViewport({ scale: args.scale });
       const dpr = window.devicePixelRatio || 1;
       const canvas = document.createElement('canvas');
@@ -131,14 +132,15 @@
       task = r;
       try {
         await r.promise;
-      } catch {
-        return; // cancelled by a newer render
+      } catch (e) {
+        if (wasCancelled(e)) return; // a newer render took over
+        // Otherwise drawn as far as it went: better part of a page than none.
       }
       node.querySelector('canvas')?.remove();
       node.querySelector('.textLayer')?.remove();
       node.prepend(canvas);
       node.append(text);
-      await new pdfjs.TextLayer({ textContentSource: p.streamTextContent(), container: text, viewport: vp }).render();
+      await new pdfjs.TextLayer({ textContentSource: p.streamTextContent(), container: text, viewport: vp }).render().catch(() => {});
       if (query.trim()) paint();
     }
 
@@ -378,7 +380,8 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="scroll" bind:this={scroller} bind:clientWidth={width} onpointerdown={down}>
       {#if error}
-        <p class="msg err">{error}</p>
+        <p class="msg err">{error === 'password' ? t('pdf.password') : error === 'invalid' ? t('pdf.invalid') : kind === 'pdf' ? t('pdf.failed', { error }) : error}</p>
+        {#if kind === 'pdf'}<button class="btn" onclick={() => void app.backend.openDefault(loadedPath)}>{t('pdf.openDefault')}</button>{/if}
       {:else if loading}
         <p class="msg">{t('reader.loading')}</p>
       {:else if kind === 'pdf'}

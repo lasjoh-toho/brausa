@@ -6,6 +6,7 @@
  */
 import { app } from './app.svelte';
 import { store } from '../platform';
+import { panels } from './panels.svelte';
 import { addAlias, dropAction, moveAlias, newTabId, removeAlias, tabsWith, type Alias, type LauncherTab } from '../core/launcher';
 import { t } from '../i18n/index.svelte';
 
@@ -123,3 +124,5 @@ class Launcher {
 }
 
 export const launcher = new Launcher();
+// The spread stack counts as an area: a panel opening closes it.
+panels.onOpen(() => (launcher.spread = null));

@@ -5,6 +5,7 @@
  */
 import { app } from './app.svelte';
 import { board } from './board.svelte';
+import { panels } from './panels.svelte';
 import { store } from '../platform';
 import { t, tn } from '../i18n/index.svelte';
 import { basename, dirname } from '../core/paths';
@@ -199,14 +200,13 @@ class WebState {
     await this.go(url);
   }
 
-  /** Two areas at most: the panel takes the place of the second file pane. */
+  /** Two areas at most (see panels): the other panels close. */
   toggle(open = !this.open) {
+    const was = this.open;
     this.open = open;
     store.set('webOpen', open);
-    if (open) {
-      if (app.pane) app.setPane(null);
-      if (board.panelOpen) board.panelOpen = false;
-    }
+    if (open && !was) panels.opened('web');
+    if (!open) panels.closed('web');
   }
 
   /** The globe: the browser, in place of a document shown in the panel. */
@@ -502,3 +502,4 @@ export interface CollectCfg {
 }
 
 export const web = new WebState();
+panels.register('web', () => web.open, () => (web.toggleFullscreen(false), web.toggle(false)));

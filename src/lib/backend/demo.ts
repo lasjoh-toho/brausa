@@ -406,6 +406,9 @@ export class DemoBackend implements Backend {
   async onCover() {}
 
   async uncover() {}
+  async coverInset() {
+    return 0;
+  }
 
   async dragOut() {}
 

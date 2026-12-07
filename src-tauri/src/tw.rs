@@ -1202,15 +1202,20 @@ impl Store {
         format!("web-tmp-{name}")
     }
 
-    fn download(url: &str) -> io::Result<String> {
-        Self::download_as(url, None)
-    }
-
     /// `cookie`: the session of the web panel (a MultiWikiServer wiki needs one to be read).
     fn download_as(url: &str, cookie: Option<&str>) -> io::Result<String> {
-        let mut req = ureq::get(url).timeout(std::time::Duration::from_secs(60));
+        Self::download_auth(url, cookie, None)
+    }
+
+    /// `auth`: a Basic login (the wiki's stored password), e.g. for index.php's full version.
+    /// Always fresh: hosts and proxies must not answer with a copy from before the last save.
+    fn download_auth(url: &str, cookie: Option<&str>, auth: Option<&str>) -> io::Result<String> {
+        let mut req = ureq::get(url).timeout(std::time::Duration::from_secs(60)).set("Cache-Control", "no-cache").set("Pragma", "no-cache");
         if let Some(c) = cookie {
             req = req.set("Cookie", c);
+        }
+        if let Some(a) = auth {
+            req = req.set("Authorization", a);
         }
         let resp = req.call().map_err(|e| match e {
             ureq::Error::Status(401 | 403, _) => err(crate::tr!(
@@ -1227,11 +1232,25 @@ impl Store {
     /// A web wiki's page and all its tiddlers. A MultiWikiServer page loads its plugins (and on some
     /// setups its tiddlers) from scripts before booting: those are fetched too and added to the
     /// page's store, so the page alone holds the whole wiki.
-    fn download_wiki(url: &str, cookie: Option<&str>) -> io::Result<(String, BTreeMap<String, Fields>)> {
-        let html = Self::download_as(url, cookie)?;
+    /// index.php's read-only version (most texts left out, loaded on demand) leads to its full one.
+    fn download_wiki(url: &str, cookie: Option<&str>, auth: Option<&str>) -> io::Result<(String, BTreeMap<String, Fields>)> {
+        let mut html = Self::download_as(url, cookie)?;
         let mut web = crate::webwiki::tiddlers(&html);
+        let mut base = tauri::Url::parse(url).map_err(|e| err(e.to_string()))?;
+        if let Some(full) = crate::webwiki::lite_full(&web) {
+            let u = base.join(&full).map_err(|e| err(e.to_string()))?;
+            html = Self::download_auth(u.as_str(), cookie, auth).map_err(|e| {
+                err(crate::tr!(
+                    format!("Die Webadresse zeigt die Lese-Fassung (index.php); ihre volle Fassung war nicht ladbar: {e}"),
+                    format!("The web address shows the reading version (index.php); its full version could not be loaded: {e}")
+                ))
+            })?;
+            web = crate::webwiki::tiddlers(&html);
+            base = u;
+        }
+        // Never a stand-in for a text the page would load later.
+        web.retain(|_, f| !crate::webwiki::skinny(f));
         let mut extra: BTreeMap<String, Fields> = BTreeMap::new();
-        let base = tauri::Url::parse(url).map_err(|e| err(e.to_string()))?;
         let mut found = crate::webwiki::preloaded(&html, crate::webwiki::PRELOAD);
         for (src, func) in crate::webwiki::preload_scripts(&html) {
             let Ok(u) = base.join(&src) else { continue };
@@ -1242,7 +1261,7 @@ impl Store {
         }
         // The page's own store wins (it boots after the preloaded tiddlers).
         for f in found {
-            if !web.contains_key(&f["title"]) {
+            if !web.contains_key(&f["title"]) && !crate::webwiki::skinny(&f) {
                 extra.insert(f["title"].clone(), f);
             }
         }
@@ -1304,7 +1323,8 @@ impl Store {
     pub fn web_fetch_as(&self, name: &str, cookie: Option<&str>) -> io::Result<WebPreview> {
         let r = self.recipe(name)?;
         let link = r.web.clone().ok_or_else(|| err(crate::tr!("Für dieses Wiki ist keine Webadresse eingetragen", "No web address is set for this wiki")))?;
-        let (html, web) = Self::download_wiki(&link.url, cookie)?;
+        let auth = self.secrets().get(name).map(|p| crate::webwiki::basic_auth(&link.user, p));
+        let (html, web) = Self::download_wiki(&link.url, cookie, auth.as_deref())?;
         if web.is_empty() {
             return Err(err(crate::tr!("Unter der Adresse liegt kein TiddlyWiki", "There is no TiddlyWiki at that address")));
         }
@@ -1758,7 +1778,7 @@ impl Store {
         let cache = self.web_cache(name);
         let html = match fs::read_to_string(&cache) {
             Ok(h) => h,
-            Err(_) => Self::download(&link.url)?,
+            Err(_) => Self::download_wiki(&link.url, None, Some(&crate::webwiki::basic_auth(&link.user, &password)))?.0,
         };
         let mut all = crate::webwiki::tiddlers(&html);
         for (title, (f, bag)) in self.merged(&r)? {

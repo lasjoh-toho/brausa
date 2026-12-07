@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { panels } from '../state/panels.svelte';
   import { app } from '../state/app.svelte';
   import { drag } from '../state/drag.svelte';
   import { crumbs, relativeTo } from '../core/paths';
@@ -288,13 +289,21 @@
     {/if}
   {/if}
 
-  <button class="btn icon" class:on={web.open} onclick={() => web.openBrowser()} title={t('toolbar.webHint')} aria-label={t('toolbar.web')}>
+  <button
+    class="btn icon"
+    class:on={web.open}
+    onclick={() => web.openBrowser()}
+    oncontextmenu={(e) => panels.showMenu('web', e, () => web.openBrowser())}
+    title={t('toolbar.webHint')}
+    aria-label={t('toolbar.web')}
+  >
     <Icon name="globe" size={15} />
   </button>
   <button
     class="btn icon"
     class:on={app.view === 'board' ? board.panelOpen : !!app.pane}
-    onclick={() => (app.view === 'board' ? board.togglePanel() : app.setPane(app.pane ? null : app.cwd), (app.view === 'board' ? board.panelOpen : app.pane) && web.toggle(false))}
+    onclick={() => (app.view === 'board' ? board.togglePanel() : app.setPane(app.pane ? null : app.cwd))}
+    oncontextmenu={(e) => (app.view === 'board' ? panels.showMenu('files', e, () => board.togglePanel(true)) : panels.showMenu('side', e, () => app.setPane(app.pane ?? app.cwd)))}
     title={app.view === 'board' ? t('toolbar.projectFiles') : t('toolbar.paneHint')}
     aria-label={t('toolbar.pane')}
   >
