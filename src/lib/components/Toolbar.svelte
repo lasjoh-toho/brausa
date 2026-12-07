@@ -1,6 +1,10 @@
 <script lang="ts">
   import { panels } from '../state/panels.svelte';
   import CoverExit from './CoverExit.svelte';
+  import AppGlyph from './AppGlyph.svelte';
+  import Settings from './Settings.svelte';
+  import { launcher } from '../state/launcher.svelte';
+  import { updates } from '../state/updates.svelte';
   import { app } from '../state/app.svelte';
   import { drag } from '../state/drag.svelte';
   import { crumbs, relativeTo } from '../core/paths';
@@ -122,10 +126,19 @@
   </div>
 {/if}
 
+{#if app.settingsOpen}<Settings onclose={() => (app.settingsOpen = false)} />{/if}
+
 <header data-tauri-drag-region class="toolbar" class:compact use:fit class:bare={!app.sidebarOpen} class:over={!!app.preview} class:light={accent?.light && app.previewUnderBar} style:--tint={accent?.color}>
-  {#if !app.sidebarOpen}
-    <button class="btn icon menu-btn" onclick={() => app.toggleSidebar()} title={t('toolbar.showSidebar')} aria-label={t('toolbar.showSidebar')}><Icon name="menu" size={15} /></button>
-  {/if}
+  <!-- Above the sidebar: the menu button, the name and the settings. -->
+  <div class="brand" class:wide={app.sidebarOpen} data-tauri-drag-region>
+    <button class="gear" onclick={() => app.toggleSidebar()} title={app.sidebarOpen ? t('sidebar.hide') : t('toolbar.showSidebar')} aria-label={app.sidebarOpen ? t('sidebar.hide') : t('toolbar.showSidebar')}><Icon name="menu" size={15} /></button>
+    <span class="name" data-tauri-drag-region>brausa</span>
+    {#if app.backend.name === 'demo'}<span class="demo" title={t('sidebar.demoHint')}>Demo</span>{/if}
+    <span class="grow" data-tauri-drag-region></span>
+    <button class="gear" class:dot={!!updates.available} title={t('settings.title')} aria-label={t('settings.title')} onclick={() => (app.settingsOpen = !app.settingsOpen)}>
+      <Icon name="gear" size={14} />
+    </button>
+  </div>
   <div class="nav">
     <button class="btn icon" onclick={() => app.back()} disabled={!app.history.length} title={t('toolbar.back')}>
       <Icon name="back" />
@@ -188,6 +201,10 @@
   </div>
 
   <CoverExit />
+
+  <button class="btn icon apps-btn" class:on={launcher.open} onclick={() => launcher.toggle()} title={t('launcher.toggle')} aria-label={t('apps.title')}>
+    <AppGlyph size={18} />
+  </button>
 
   <div class="seg" role="tablist">
     {#each views as v (v.id)}
@@ -364,7 +381,7 @@
     align-items: center;
     gap: 8px;
     height: var(--toolbar-h);
-    padding: 0 12px;
+    padding: 0 8px;
     border-bottom: 1px solid var(--line);
     background: var(--band-bar);
     transition:
@@ -543,7 +560,69 @@
     gap: 5px;
   }
   /* macOS: without the sidebar the window buttons sit over the toolbar. */
-  :global(:root[data-platform='mac']) .toolbar.bare {
-    padding-left: 78px;
+  .brand {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: 100%;
+    margin-left: -8px;
+    padding: 0 6px 0 8px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    font-size: 15px;
+  }
+  /* As wide as the sidebar below it, with its edge continuing up. */
+  .brand.wide {
+    width: var(--sidebar-w);
+    border-right: 1px solid var(--line);
+    background: var(--band-side);
+  }
+  .toolbar.over .brand {
+    background: transparent;
+    border-color: transparent;
+  }
+  .brand .name {
+    margin-left: 4px;
+  }
+  .gear {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    color: var(--fg-faint);
+  }
+  .gear:hover {
+    background: var(--bg-sunken);
+    color: var(--fg);
+  }
+  .gear.dot::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .demo {
+    margin-left: 8px;
+    padding: 1px 6px;
+    border-radius: 5px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--fg-faint);
+    background: var(--bg-sunken);
+  }
+  .apps-btn {
+    padding: 0 4px;
+  }
+  .apps-btn.on {
+    box-shadow: inset 0 0 0 1.5px var(--accent);
   }
 </style>

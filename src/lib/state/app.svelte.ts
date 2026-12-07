@@ -424,6 +424,8 @@ class AppState {
   shownElsewhere = $state.raw<Entry[]>([]);
   /** brausa covers the screen, opened from the menu-bar icon (a cat at the top ends it). */
   covering = $state(false);
+  /** The settings popover (gear in the top bar). */
+  settingsOpen = $state(false);
   /** Free height at the top of the covered screen (the camera notch): the bar starts below it. */
   coverInset = $state(0);
   /** brausa comes or goes over the whole screen: zooms in from the icon, or back to it (as in Aqua). */

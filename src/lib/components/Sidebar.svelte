@@ -10,11 +10,10 @@
   import SmartRow from './SmartRow.svelte';
   import Icon from './Icon.svelte';
   import { basename } from '../core/paths';
-  import Settings from './Settings.svelte';
   import PlaceIcon from './PlaceIcon.svelte';
+  import AppGlyph from './AppGlyph.svelte';
   import { placeHue, placeKind } from '../core/placekind';
   import { launcher } from '../state/launcher.svelte';
-  import { updates } from '../state/updates.svelte';
   import { t, tn, loc } from '../i18n/index.svelte';
 
   const homeEntry = $derived<Entry>({
@@ -52,7 +51,6 @@
   let naming = $state<string | null>(null);
   let renaming = $state<string | null>(null);
   let deleting = $state<string | null>(null);
-  let settingsOpen = $state(false);
   /** Smart folder being named (null: no input) or renamed. */
   let smartNaming = $state<string | null>(null);
 
@@ -118,16 +116,6 @@
 </script>
 
 <aside class="sidebar" onclickcapture={closeLauncher}>
-  <div class="brand" data-tauri-drag-region>
-    <button class="gear burger" onclick={() => app.toggleSidebar()} title={t('sidebar.hide')} aria-label={t('sidebar.hide')}><Icon name="menu" size={15} /></button>
-    brausa
-    {#if app.backend.name === 'demo'}<span class="demo" title={t('sidebar.demoHint')}>Demo</span>{/if}
-    <span class="grow"></span>
-    <button class="gear" class:dot={!!updates.available} title={t('settings.title')} aria-label={t('settings.title')} onclick={() => (settingsOpen = !settingsOpen)}>
-      <Icon name="gear" size={14} />
-    </button>
-  </div>
-  {#if settingsOpen}<Settings onclose={() => (settingsOpen = false)} />{/if}
 
   <div class="grp" style:--g="212">
   <div class="section with-action places-head" class:hit={drag.active && drag.hit?.kind === 'places'} data-drop="places">
@@ -209,7 +197,7 @@
   </div>
 
   <button class="programs" class:on={launcher.open} aria-pressed={launcher.open} title={t('launcher.toggle')} onclick={() => launcher.toggle()}>
-    <PlaceIcon kind="apps" hue={186} size={20} />
+    <AppGlyph size={20} />
     <span class="pname">{t('apps.title')}</span>
     <Icon name={launcher.open ? 'chevronDown' : 'chevron'} size={12} />
   </button>
@@ -552,50 +540,11 @@
   .programs.on {
     background: linear-gradient(90deg, hsl(186 70% 50% / calc(var(--wash) * 2.6)), hsl(186 70% 50% / calc(var(--wash) * 0.8)));
   }
-  .brand {
-    height: var(--toolbar-h);
-    display: flex;
-    align-items: center;
-    padding-left: 8px;
-    font-weight: 650;
-    letter-spacing: -0.02em;
-    font-size: 15px;
-  }
-  .gear {
-    position: relative;
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    margin-right: 2px;
-    border-radius: 6px;
-    color: var(--fg-faint);
-  }
-  .gear:hover {
-    background: var(--bg-sunken);
-    color: var(--fg);
-  }
-  .gear.dot::after {
-    content: '';
-    position: absolute;
-    top: 3px;
-    right: 3px;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--accent);
-  }
-  .demo {
-    margin-left: 8px;
-    padding: 1px 6px;
-    border-radius: 5px;
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--fg-faint);
-    background: var(--bg-sunken);
-  }
+
+
+
+
+
   .section {
     margin: 14px 8px 6px;
     font-size: 11px;

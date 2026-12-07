@@ -68,7 +68,7 @@
   }
   .pop {
     position: absolute;
-    top: 44px;
+    top: calc(var(--toolbar-h) + 4px);
     left: 10px;
     z-index: 96;
     width: 280px;

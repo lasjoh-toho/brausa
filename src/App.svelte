@@ -150,9 +150,11 @@
 <svelte:window onkeydown={key} onpointerdowncapture={pointer} />
 
 <div class="app" class:covered={app.covering} class:aqua-in={app.coverAnim === 'in'} class:aqua-out={app.coverAnim === 'out'} style:--cover-top="{app.covering ? app.coverInset : 0}px">
+  <!-- The top bar spans the whole window, above the sidebar too. -->
+  {#if !app.presenting}<Toolbar bind:this={toolbar} {accent} />{/if}
+  <div class="body">
   {#if app.sidebarOpen && !app.presenting}<Sidebar />{/if}
   <main>
-    {#if !app.presenting}<Toolbar bind:this={toolbar} {accent} />{/if}
     {#if !app.presenting && launcher.open}<LauncherBar />{/if}
     <div
       class="work"
@@ -169,6 +171,7 @@
     </div>
     <Tray onTag={() => (app.tagSource = 'staging')} />
   </main>
+  </div>
 
   <DropBar />
   <DropGrid />
@@ -195,6 +198,7 @@
   .app {
     position: relative;
     display: flex;
+    flex-direction: column;
     height: 100vh;
     /* Covering the screen: the camera notch stays free above the bar. */
     padding-top: var(--cover-top, 0px);
@@ -223,6 +227,11 @@
       border-radius: 40px;
       opacity: 0;
     }
+  }
+  .body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
   }
   main {
     position: relative;
