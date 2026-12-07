@@ -442,6 +442,10 @@ export class DemoBackend implements Backend {
     return res;
   }
 
+  async pdfRepair(path: string): Promise<{ path: string; via: 'lopdf' | 'qpdf' }> {
+    throw new Error(t('demo.wouldOpen', { name: basename(path) }));
+  }
+
   async openDefault(path: string) {
     throw new Error(t('demo.wouldOpen', { name: basename(path) }));
   }

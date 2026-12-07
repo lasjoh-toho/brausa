@@ -1,6 +1,6 @@
 [package]
 name = "brausa"
-version = "0.28.1"
+version = "0.29.0"
 description = "Plattformunabhängiger visueller Datei-Browser"
 edition = "2021"
 license = "MIT"
@@ -32,6 +32,8 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 tar = "0.4"
 flate2 = "1"
 pdf-extract = "0.12.1"
+# "PDF reparieren" (see pdfrepair.rs); the same lopdf pdf-extract uses.
+lopdf = { version = "0.42", default-features = false }
 tauri-plugin-dialog = "2"
 sha2 = "0.10"
 plist = "1"

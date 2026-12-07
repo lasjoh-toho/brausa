@@ -91,6 +91,7 @@
 <div class="pdf" bind:this={scroller} bind:clientWidth={width}>
   {#if error}
     <p class="msg">{error === 'password' ? t('pdf.password') : error === 'invalid' ? t('pdf.invalid') : t('pdf.failed', { error })}</p>
+    {#if error !== 'password'}<button class="btn" onclick={() => void app.repairPdf(path)}>{t('pdf.repair')}</button>{/if}
     <button class="btn" onclick={() => void app.backend.openDefault(path)}>{t('pdf.openDefault')}</button>
   {:else if !pdf}
     <p class="msg">{t('pdf.loading')}</p>

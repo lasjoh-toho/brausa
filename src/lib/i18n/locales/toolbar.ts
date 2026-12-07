@@ -55,7 +55,7 @@ export const de = {
   paneHint: 'Zweites Panel: zwei Ordner nebeneinander, Dateien hin und her ziehen',
   drop: 'Ablagezonen',
   clearSearch: 'Suchfeld leeren und hineinschreiben',
-  dropHint: 'Ablagezonen: Datei hierher ziehen (klicken zum Konfigurieren)'
+  dropHint: 'Ablagezonen und Tags rechts zeigen (Datei hierher ziehen öffnet das Raster)'
 };
 
 export const en: typeof de = {
@@ -115,5 +115,5 @@ export const en: typeof de = {
   paneHint: 'Second panel: two folders side by side, drag files back and forth',
   drop: 'Drop zones',
   clearSearch: 'Empty the search field and type',
-  dropHint: 'Drop zones: drag a file here (click to configure)'
+  dropHint: 'Show drop zones and tags on the right (drag a file here for the grid)'
 };

@@ -4,7 +4,10 @@ export const de = {
   invalid: 'Diese Datei ist kein lesbares PDF (beschädigt oder unvollständig).',
   failed: 'Das PDF ließ sich nicht öffnen: {error}',
   openDefault: 'Mit dem Standardprogramm öffnen',
-  pageFailed: 'Seite {n} lässt sich nicht darstellen'
+  pageFailed: 'Seite {n} lässt sich nicht darstellen',
+  repair: 'PDF reparieren',
+  repaired: 'Reparierte Kopie angelegt: {name}',
+  repairedQpdf: 'Reparierte Kopie angelegt (mit qpdf): {name}'
 };
 
 export const en: typeof de = {
@@ -13,5 +16,8 @@ export const en: typeof de = {
   invalid: 'This file is not a readable PDF (damaged or incomplete).',
   failed: 'The PDF could not be opened: {error}',
   openDefault: 'Open with the default app',
-  pageFailed: 'Page {n} cannot be shown'
+  pageFailed: 'Page {n} cannot be shown',
+  repair: 'Repair PDF',
+  repaired: 'Repaired copy made: {name}',
+  repairedQpdf: 'Repaired copy made (with qpdf): {name}'
 };

@@ -220,6 +220,10 @@ export class TauriBackend implements Backend {
     return invoke<void>('open_default', { path });
   }
 
+  pdfRepair(path: string) {
+    return invoke<{ path: string; via: 'lopdf' | 'qpdf' }>('pdf_repair', { path });
+  }
+
   apps() {
     return invoke<AppInfo[]>('apps');
   }

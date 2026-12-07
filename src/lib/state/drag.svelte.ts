@@ -22,7 +22,7 @@ import { PROGRAM_EXT, programName, type Alias } from '../core/launcher';
 import { launcher } from './launcher.svelte';
 import { apps } from './apps.svelte';
 
-export type DropKind = 'folder' | 'crumb' | 'tray' | 'canvas' | 'column' | 'grid-trigger' | 'grid-cell' | 'grid-up' | 'board' | 'project' | 'notes' | 'kanban' | 'wiki' | 'places' | 'apptab' | 'appalias' | 'appcat' | 'lwfloor';
+export type DropKind = 'folder' | 'crumb' | 'tray' | 'canvas' | 'column' | 'grid-trigger' | 'grid-cell' | 'grid-up' | 'board' | 'project' | 'notes' | 'kanban' | 'wiki' | 'places' | 'apptab' | 'appalias' | 'appcat' | 'lwfloor' | 'tag';
 
 /** The project map handles its own drops (where on which card), see ProjectMap.svelte. */
 export type BoardDrop = (items: Entry[], x: number, y: number, data?: unknown) => void | Promise<void>;
@@ -123,6 +123,8 @@ class DragController {
         return t('drag.gridUp');
       case 'board':
         return this.boardHint;
+      case 'tag':
+        return t('drag.assignTag', { tag: h.key ?? '' });
       case 'grid-cell': {
         const c = app.gridConfig.cells[h.cell ?? -1];
         return c?.tag ? t('drag.assignTag', { tag: c.tag }) : c ? t(this.copy ? 'drag.copyTo' : 'drag.moveTo', { name: c.label }) : '';
@@ -499,6 +501,10 @@ export async function performDrop(h: DropHit, items: Entry[], source: string, co
           const target = key === '.' ? app.cwd : app.cwd.replace(/[\\/]+$/, '') + '/' + key;
           await app.transfer(items, target, mode);
         }
+        break;
+      }
+      case 'tag': {
+        if (h.key) await app.patchMeta(items, { addTags: [h.key] }, t('drag.tagAssigned', { tag: h.key }));
         break;
       }
       case 'grid-cell': {
