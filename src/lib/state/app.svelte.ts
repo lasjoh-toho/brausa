@@ -283,6 +283,16 @@ class AppState {
   tagSource = $state<'selection' | 'staging' | null>(null);
 
   /** Tag the selection, else what lies in the tray. */
+  /** The panel on the right with the drop zones and the tags (full height). */
+  zonesOpen = $state<boolean>(store.get('zonesPanel', false));
+  toggleZones(open = !this.zonesOpen) {
+    if (open === this.zonesOpen) return;
+    this.zonesOpen = open;
+    store.set('zonesPanel', open);
+    if (open) panels.opened('zones');
+    else panels.closed('zones');
+  }
+
   openTags() {
     if (this.selection.size) this.tagSource = 'selection';
     else if (this.staging.length) this.tagSource = 'staging';
@@ -1577,6 +1587,23 @@ class AppState {
     }
   }
 
+  /** "PDF reparieren": a repaired copy next to the original, shown selected. */
+  async repairPdf(path: string) {
+    try {
+      const r = await this.backend.pdfRepair(path);
+      this.toast(t(r.via === 'qpdf' ? 'pdf.repairedQpdf' : 'pdf.repaired', { name: basename(r.path) }));
+      await this.refresh();
+      if (dirname(r.path) === this.cwd) {
+        this.selection.clear();
+        this.selection.add(r.path);
+      }
+      return r.path;
+    } catch (err) {
+      this.toast(String(err).replace(/^Error: /, ''), true);
+      return null;
+    }
+  }
+
   async reveal(e: Entry) {
     try {
       await this.backend.reveal(e.path);
@@ -1624,3 +1651,4 @@ class AppState {
 
 export const app = new AppState();
 panels.register('side', () => !!app.pane, () => app.setPane(null));
+panels.register('zones', () => app.zonesOpen, () => app.toggleZones(false));

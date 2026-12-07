@@ -40,6 +40,7 @@
   import { t } from './lib/i18n/index.svelte';
   import { panels } from './lib/state/panels.svelte';
   import PanelPlace from './lib/components/PanelPlace.svelte';
+  import ZonesPanel from './lib/components/ZonesPanel.svelte';
 
   let toolbar = $state<Toolbar>();
   let accent = $state<{ color: string; light: boolean } | null>(null);
@@ -171,6 +172,7 @@
     </div>
     <Tray onTag={() => (app.tagSource = 'staging')} />
   </main>
+  {#if app.zonesOpen && !app.presenting}<ZonesPanel />{/if}
   </div>
 
   <DropBar />

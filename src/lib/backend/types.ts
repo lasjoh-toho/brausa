@@ -289,6 +289,8 @@ export interface Backend {
   /** Move to the system trash (inside an archive: remove from it). `moved` lists the removed paths. */
   trash(paths: string[]): Promise<TransferResult>;
   openDefault(path: string): Promise<void>;
+  /** A repaired copy of a PDF next to it (`Name (repariert).pdf`): its path, and whether qpdf was needed. */
+  pdfRepair(path: string): Promise<{ path: string; via: 'lopdf' | 'qpdf' }>;
   /** Installed programs, by name. */
   apps(): Promise<AppInfo[]>;
   /** The folders programs live in (/Applications, start menus, …). */

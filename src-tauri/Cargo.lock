@@ -338,7 +338,7 @@ dependencies = [
 
 [[package]]
 name = "brausa"
-version = "0.28.1"
+version = "0.29.0"
 dependencies = [
  "chrono",
  "dirs 6.0.0",
@@ -347,6 +347,7 @@ dependencies = [
  "gtk",
  "image",
  "kamadak-exif",
+ "lopdf",
  "mime_guess",
  "notify-debouncer-mini",
  "objc2",

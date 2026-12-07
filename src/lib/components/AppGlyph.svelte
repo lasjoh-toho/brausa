@@ -1,21 +1,28 @@
 <script lang="ts">
-  /** brausa's sign for programs: a blue tile with a white "A" of strokes (in the spirit of an app store). */
+  /** brausa's sign for programs: the head of an adjustable spanner shaped like a "P", white on a deep blue tile. */
   let { size = 18 }: { size?: number } = $props();
 </script>
 
 <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" class="app-glyph">
   <defs>
     <linearGradient id="app-glyph-bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#1cc4fb" />
-      <stop offset="1" stop-color="#1b6ff0" />
+      <stop offset="0" stop-color="#2f5fb3" />
+      <stop offset="1" stop-color="#173a7a" />
     </linearGradient>
   </defs>
   <rect x="1" y="1" width="22" height="22" rx="5.5" fill="url(#app-glyph-bg)" />
-  <g fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round">
-    <path d="M12.6 5.6 7.2 15.3" />
-    <path d="M11.4 5.6l5.4 9.7" />
-    <path d="M6 15.3h4.6M13.6 15.3H18" />
-    <path d="M6.2 18.3l1-1.7M17.8 18.3l-1-1.7" />
+  <mask id="app-glyph-jaw">
+    <rect width="24" height="24" fill="#fff" />
+    <!-- The jaw: a slot from the middle of the head out to the right. -->
+    <path d="M13.6 7.15h7v3.1h-7a1.55 1.55 0 0 1 0-3.1z" fill="#000" />
+    <!-- The adjusting screw: three grooves across the stem. -->
+    <path d="M7.8 14.3h3.2M7.8 15.6h3.2M7.8 16.9h3.2" stroke="#000" stroke-width="0.5" />
+  </mask>
+  <g fill="#fff" mask="url(#app-glyph-jaw)">
+    <!-- The spanner's head: the bowl of the P. -->
+    <circle cx="12.9" cy="8.7" r="5.1" />
+    <!-- The handle: the stem of the P. -->
+    <path d="M7.8 8.7V18.9a1.6 1.6 0 0 0 3.2 0V8.7z" />
   </g>
 </svg>
 

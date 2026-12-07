@@ -15,6 +15,7 @@ mod meta;
 mod projects;
 mod web;
 mod sizes;
+mod pdfrepair;
 #[cfg(desktop)]
 mod tray;
 
@@ -1016,6 +1017,13 @@ fn tray_hide(app: AppHandle) {
     let _ = app;
 }
 
+/// A repaired copy of a PDF next to it.
+#[tauri::command]
+async fn pdf_repair(app: AppHandle, path: String) -> CmdResult<pdfrepair::Repaired> {
+    let p = real_path(&app, &path)?;
+    tauri::async_runtime::spawn_blocking(move || pdfrepair::repair(&p)).await.map_err(|e| e.to_string())?.map_err(|e| e.to_string())
+}
+
 /// The free height at the top of the screen (the notch) while brausa covers it, in CSS pixels.
 #[tauri::command]
 fn cover_inset(app: AppHandle) -> f64 {
@@ -1182,6 +1190,7 @@ pub fn run() {
             tray_drag_out,
             tray_hide,
             cover_inset,
+            pdf_repair,
             launch_app,
             reveal,
             libraries,

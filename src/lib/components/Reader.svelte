@@ -381,7 +381,10 @@
     <div class="scroll" bind:this={scroller} bind:clientWidth={width} onpointerdown={down}>
       {#if error}
         <p class="msg err">{error === 'password' ? t('pdf.password') : error === 'invalid' ? t('pdf.invalid') : kind === 'pdf' ? t('pdf.failed', { error }) : error}</p>
-        {#if kind === 'pdf'}<button class="btn" onclick={() => void app.backend.openDefault(loadedPath)}>{t('pdf.openDefault')}</button>{/if}
+        {#if kind === 'pdf'}
+          {#if error !== 'password'}<button class="btn" onclick={() => void app.repairPdf(loadedPath)}>{t('pdf.repair')}</button>{/if}
+          <button class="btn" onclick={() => void app.backend.openDefault(loadedPath)}>{t('pdf.openDefault')}</button>
+        {/if}
       {:else if loading}
         <p class="msg">{t('reader.loading')}</p>
       {:else if kind === 'pdf'}

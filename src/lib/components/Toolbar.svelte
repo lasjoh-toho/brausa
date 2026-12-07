@@ -130,7 +130,7 @@
 
 <header data-tauri-drag-region class="toolbar" class:compact use:fit class:bare={!app.sidebarOpen} class:over={!!app.preview} class:light={accent?.light && app.previewUnderBar} style:--tint={accent?.color}>
   <!-- Above the sidebar: the menu button, the name and the settings. -->
-  <div class="brand" class:wide={app.sidebarOpen} data-tauri-drag-region>
+  <div class="brand" data-tauri-drag-region>
     <button class="gear" onclick={() => app.toggleSidebar()} title={app.sidebarOpen ? t('sidebar.hide') : t('toolbar.showSidebar')} aria-label={app.sidebarOpen ? t('sidebar.hide') : t('toolbar.showSidebar')}><Icon name="menu" size={15} /></button>
     <span class="name" data-tauri-drag-region>brausa</span>
     {#if app.backend.name === 'demo'}<span class="demo" title={t('sidebar.demoHint')}>Demo</span>{/if}
@@ -329,6 +329,18 @@
     aria-label={t('toolbar.pane')}
   >
     <Icon name="split" size={15} />
+  </button>
+  <button
+    class="btn icon drop-trigger"
+    class:on={app.zonesOpen}
+    class:hot={drag.active}
+    class:hit={drag.hit?.kind === 'grid-trigger'}
+    data-drop="grid-trigger"
+    onclick={() => app.toggleZones()}
+    title={t('toolbar.dropHint')}
+    aria-label={t('toolbar.drop')}
+  >
+    <Icon name="dropIn" size={16} />
   </button>
   <button class="btn icon" class:on={!!app.tagSource} onclick={() => app.openTags()} title={t('toolbar.tagHint')} aria-label={t('toolbar.tags')}>
     <Icon name="tag" size={15} />
@@ -572,16 +584,6 @@
     letter-spacing: -0.02em;
     font-size: 15px;
   }
-  /* As wide as the sidebar below it, with its edge continuing up. */
-  .brand.wide {
-    width: var(--sidebar-w);
-    border-right: 1px solid var(--line);
-    background: var(--band-side);
-  }
-  .toolbar.over .brand {
-    background: transparent;
-    border-color: transparent;
-  }
   .brand .name {
     margin-left: 4px;
   }
@@ -618,6 +620,14 @@
     text-transform: uppercase;
     color: var(--fg-faint);
     background: var(--bg-sunken);
+  }
+  .drop-trigger.hot {
+    color: var(--accent);
+    box-shadow: inset 0 0 0 1.5px var(--accent);
+  }
+  .drop-trigger.hit {
+    background: var(--accent);
+    color: #fff;
   }
   .apps-btn {
     padding: 0 4px;
