@@ -29,7 +29,7 @@ fn valid_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
 }
 
-fn file(root: &Path, id: &str) -> io::Result<PathBuf> {
+pub fn file(root: &Path, id: &str) -> io::Result<PathBuf> {
     if !valid_id(id) {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, crate::tr!(format!("Ungültige Map-ID „{id}“"), format!("Invalid map id “{id}”"))));
     }
@@ -55,7 +55,14 @@ pub fn list(root: &Path) -> Vec<MapInfo> {
 }
 
 pub fn load(root: &Path, id: &str) -> io::Result<Value> {
-    let bytes = fs::read(file(root, id)?)?;
+    let p = file(root, id)?;
+    let bytes = fs::read(&p).map_err(|e| {
+        if e.kind() == io::ErrorKind::NotFound {
+            io::Error::new(e.kind(), crate::tr!(format!("Map nicht gefunden: {}", p.display()), format!("Map not found: {}", p.display())))
+        } else {
+            e
+        }
+    })?;
     serde_json::from_slice(&bytes).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
 }
 
