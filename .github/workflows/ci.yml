@@ -133,8 +133,10 @@ jobs:
           cp packaging/LIESMICH-macOS.txt "$stage/LIES MICH.txt"
           cp packaging/README-macOS.txt "$stage/READ ME.txt"
           rm "$dmg"
+          # hdiutil's own size guess is too small for the universal app ("No space left on device").
+          size=$(( $(du -sm "$stage" | cut -f1) * 3 / 2 + 50 ))m
           for i in 1 2 3; do
-            hdiutil create -volname brausa -srcfolder "$stage" -ov -format UDZO "$dmg" && break
+            hdiutil create -volname brausa -srcfolder "$stage" -size "$size" -ov -format UDZO "$dmg" && break
             sleep 5
           done
           test -f "$dmg"
