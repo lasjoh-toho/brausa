@@ -360,7 +360,8 @@ export class TauriBackend implements Backend {
       listen<string>('web-title', (ev) => cb({ kind: 'title', title: ev.payload })),
       listen<{ url: string; path: string | null; success: boolean }>('web-download', (ev) => cb({ kind: 'download', ...ev.payload })),
       listen<{ path: string; wiki: string | null; error: string | null }>('wiki-saved', (ev) => cb({ kind: 'saved', ...ev.payload })),
-      listen<string>('web-newtab', (ev) => cb({ kind: 'newtab', url: ev.payload }))
+      listen<string>('web-newtab', (ev) => cb({ kind: 'newtab', url: ev.payload })),
+      listen('web-fullscreen', () => cb({ kind: 'fullscreen' }))
     ]);
     return () => offs.forEach((off) => off());
   }

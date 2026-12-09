@@ -25,6 +25,21 @@
   };
   addEventListener('click', open, true);
   addEventListener('auxclick', (e) => e.button === 1 && open(e), true);
+  // Full screen from the page (e.g. TiddlyWiki's button) does nothing in a panel: brausa does it instead.
+  const screen = () => {
+    location.href = 'http://brausa-newtab.invalid/?fullscreen=1';
+    return Promise.resolve();
+  };
+  for (const k of ['requestFullscreen', 'webkitRequestFullscreen', 'webkitRequestFullScreen']) {
+    try {
+      Element.prototype[k] = screen;
+    } catch (_) {}
+  }
+  for (const k of ['exitFullscreen', 'webkitExitFullscreen', 'webkitCancelFullScreen']) {
+    try {
+      document[k] = screen;
+    } catch (_) {}
+  }
   const orig = window.open;
   window.open = function (url, name, features) {
     if (url && ask(String(url))) return null;

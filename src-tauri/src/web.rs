@@ -204,6 +204,10 @@ impl Web {
             .on_navigation(move |u| {
                 // A link that wants a new window (see webtabs.js): a tab instead, the page stays.
                 if u.host_str() == Some(NEW_TAB_HOST) {
+                    // The page asked for full screen (see webtabs.js): brausa toggles its own.
+                    if u.query_pairs().any(|(k, _)| k == "fullscreen") {
+                        let _ = nav_tab.emit("web-fullscreen", ());
+                    }
                     if let Some((_, target)) = u.query_pairs().find(|(k, _)| k == "u") {
                         let _ = nav_tab.emit("web-newtab", target.to_string());
                     }
