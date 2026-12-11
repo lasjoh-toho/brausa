@@ -52,7 +52,8 @@ export type WebEvent =
   /** A page saved itself (a TiddlyWiki); `wiki`: the folder wiki it showed. */
   | { kind: 'saved'; path: string; wiki: string | null; error: string | null }
   /** A link asked for a new window (target="_blank", window.open): it opens as a tab. */
-  | { kind: 'newtab'; url: string };
+  | { kind: 'newtab'; url: string }
+  | { kind: 'fullscreen' };
 
 /** A project: a named collection of files and folders from anywhere (not a folder). */
 export interface ProjectInfo {
