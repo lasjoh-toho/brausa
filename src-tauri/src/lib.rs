@@ -17,8 +17,8 @@ mod shield;
 mod web;
 mod sizes;
 mod pdfrepair;
-#[cfg(desktop)]
 mod screen;
+#[cfg(desktop)]
 mod tray;
 
 use fsops::{Entry, Mode, TransferResult};

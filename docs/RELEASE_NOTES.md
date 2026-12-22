@@ -28,6 +28,7 @@ brausa is not signed by Apple or Microsoft, so the first start has to be allowed
 - **New app glyph**, the launcher closes after starting a program, explanatory hint texts are gone from the interface.
 - **Hidden formats** in Settings; `.tid` files are hidden by default.
 - **Canvas:** double click on a folder opens it as a window on its branch; double click on a window's title bar makes it the centre.
+- **Opens where you click:** brausa appears on the screen with the mouse pointer (start, Dock icon, menu-bar icon).
 - A map whose file is gone (deleted, or the project folder moved) no longer shows a red error: brausa opens another map and says so.
 
 ### New in 0.26
