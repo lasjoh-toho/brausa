@@ -338,7 +338,6 @@
     {:else if band}
       <div class="otitle">
         <b>{t('calendar.days')}</b>
-        <span class="hint">{t('calendar.bandHint')}</span>
         <span class="grow"></span>
         <button class="btn icon" onclick={() => (openYear = null)} title={t('calendar.backToYears')} aria-label={t('common.close')}><Icon name="x" size={12} /></button>
       </div>

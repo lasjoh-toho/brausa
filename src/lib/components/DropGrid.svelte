@@ -43,7 +43,6 @@
             </div>
           {/each}
         </div>
-        <p class="hint">{t('grid.diveHint')}</p>
       {/if}
       {#if favorites.length}
         <div class="grid favs">
@@ -161,9 +160,5 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .hint {
-    margin: 8px 4px 0;
-    font-size: 11px;
-    color: var(--fg-faint);
-  }
+
 </style>

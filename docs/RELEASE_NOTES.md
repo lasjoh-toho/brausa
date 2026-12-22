@@ -23,6 +23,12 @@ brausa is not signed by Apple or Microsoft, so the first start has to be allowed
 - **Hide anything:** the crossed-out eye in the web panel, then click a cookie banner, an overlay or a sidebar: it stays gone on that site, also next time, before the page draws. ↑ widens the choice, Esc cancels. The arrow with the number shows everything hidden on the site again.
 - **Ad blocker before the page:** requests to known ad and tracking networks are no longer made at all (macOS and Linux with WebKit content rules, as Safari's content blockers; Windows through WebView2's request filter). The previous blocker in the page stays as a second layer.
 - Ideas taken from the Search browser (github.com/driceroland/Search, MIT); the code is brausa's own.
+- **Drop zones and tags** open as a full-height panel on the right (button in the toolbar). Files dropped on a tag get that tag.
+- **PDF repair:** "PDF reparieren" rebuilds a damaged PDF's cross-reference table (or uses qpdf if installed) and saves "Name (repariert).pdf" next to it.
+- **New app glyph**, the launcher closes after starting a program, explanatory hint texts are gone from the interface.
+- **Hidden formats** in Settings; `.tid` files are hidden by default.
+- **Canvas:** double click on a folder opens it as a window on its branch; double click on a window's title bar makes it the centre.
+- A map whose file is gone (deleted, or the project folder moved) no longer shows a red error: brausa opens another map and says so.
 
 ### New in 0.26
 

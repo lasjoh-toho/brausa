@@ -28,7 +28,6 @@
       <svg viewBox="0 0 24 16" width="24" height="16" aria-hidden="true"><rect x="1" y="1" width="22" height="14" rx="2" class="frame" /><rect x="15.5" y="2.5" width="6" height="11" rx="1" class="fill" /></svg>
       {t('panel.beside')}
     </button>
-    <p>{t('panel.insteadHint')}</p>
   </div>
 {/if}
 
@@ -77,10 +76,5 @@
     fill: currentColor;
     opacity: 0.55;
   }
-  p {
-    margin: 6px 8px 4px;
-    font-size: 11px;
-    line-height: 1.4;
-    color: var(--fg-faint);
-  }
+
 </style>

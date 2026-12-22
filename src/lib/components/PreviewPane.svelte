@@ -113,7 +113,6 @@
     <div class="empty">
       <Icon name="eye" size={36} />
       <span>{t('preview.pickFile')}</span>
-      <span class="hint">{t('preview.keysHint')}</span>
     </div>
   {/if}
 </aside>

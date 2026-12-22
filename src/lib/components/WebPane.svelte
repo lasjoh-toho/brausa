@@ -366,8 +366,6 @@
           <div class="start">
             <Icon name="globe" size={28} />
             <p>{t('webpane.startHint')}</p>
-            <p class="muted">{t('webpane.startInfo')}</p>
-            <p class="muted">{t('webpane.startLocal')}</p>
           </div>
         {/if}
       </div>

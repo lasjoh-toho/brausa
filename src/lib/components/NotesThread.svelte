@@ -51,7 +51,6 @@
     onkeydown={(e) => (e.metaKey || e.ctrlKey) && e.key === 'Enter' && add()}
   ></textarea>
   {#if draft.trim()}<button class="btn primary addbtn" onclick={add}>{t('board.notes.add')}</button>{/if}
-  <p class="hint">{t('board.notes.hint')}</p>
   <ul>
     {#each items as n (n.id)}
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -125,7 +124,6 @@
   .addbtn {
     align-self: flex-end;
   }
-  .hint,
   .foot {
     margin: 0;
     font-size: 11px;

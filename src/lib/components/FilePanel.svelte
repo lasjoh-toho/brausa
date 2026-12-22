@@ -52,7 +52,6 @@
     <span class="n">{files.length}</span>
   </div>
   <input class="search" bind:value={q} placeholder={t('reader.panel.filter')} spellcheck="false" />
-  <div class="hint">{t('reader.panel.hint')}</div>
 
   {#if dirs.length && !q}
     <div class="sec">{t('reader.panel.folders')}</div>
@@ -130,11 +129,7 @@
     color: var(--fg);
     outline: none;
   }
-  .hint {
-    margin: 6px 12px 0;
-    font-size: 11px;
-    color: var(--fg-faint);
-  }
+
   .sec {
     margin: 12px 12px 4px;
     font-size: 11px;

@@ -348,6 +348,7 @@ dependencies = [
  "gtk",
  "image",
  "kamadak-exif",
+ "lopdf",
  "mime_guess",
  "notify-debouncer-mini",
  "objc2",
