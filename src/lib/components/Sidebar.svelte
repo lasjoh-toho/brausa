@@ -16,6 +16,7 @@
   import { launcher } from '../state/launcher.svelte';
   import { web } from '../state/web.svelte';
   import WebTabs from './WebTabs.svelte';
+  import Settings from './Settings.svelte';
   import { t, tn, loc } from '../i18n/index.svelte';
 
   const homeEntry = $derived<Entry>({
@@ -110,7 +111,9 @@
 </script>
 
 <aside class="sidebar" onclickcapture={closeLauncher}>
-  {#if web.side === 'web'}
+  {#if web.side === 'settings'}
+    <Settings onclose={() => web.closeSettings()} />
+  {:else if web.side === 'web'}
     <WebTabs />
   {:else}
 

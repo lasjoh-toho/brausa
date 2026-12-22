@@ -1,6 +1,5 @@
 <script lang="ts">
-  /** Small settings popover: interface language, hidden file formats and updates. */
-  import { fade } from 'svelte/transition';
+  /** The settings, shown in the sidebar in place of the web or the machine: interface language, theme, hidden file formats and updates. */
   import { i18n, LANGS, systemLang, t, type LangChoice } from '../i18n/index.svelte';
   import { app } from '../state/app.svelte';
   import { parseExtList } from '../core/views';
@@ -12,10 +11,9 @@
   const sys = LANGS.find((l) => l.key === systemLang())?.label ?? 'English';
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && onclose()} />
-
-<div class="scrim" role="presentation" onpointerdown={onclose}></div>
-<div class="pop" role="dialog" aria-label={t('settings.title')} transition:fade={{ duration: 100 }}>
+<!-- Escape inside the settings: back to the side shown before. -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<div class="settings" role="region" aria-label={t('settings.title')} onkeydown={(e) => e.key === 'Escape' && onclose()}>
   <h3>{t('settings.title')}</h3>
 
   <label class="row">
@@ -78,23 +76,8 @@
 </div>
 
 <style>
-  .scrim {
-    position: fixed;
-    inset: 0;
-    z-index: 95;
-  }
-  .pop {
-    position: absolute;
-    top: calc(var(--toolbar-h) + 4px);
-    left: 10px;
-    z-index: 96;
-    width: 280px;
-    padding: 12px 14px 14px;
-    border-radius: 11px;
-    background: var(--bg-elev);
-    box-shadow:
-      var(--shadow),
-      0 0 0 1px var(--line);
+  .settings {
+    padding: 10px 12px 14px;
     font-size: 13px;
   }
   h3 {
@@ -112,7 +95,8 @@
     font-weight: 600;
   }
   select {
-    max-width: 160px;
+    min-width: 0;
+    max-width: 60%;
     padding: 4px 6px;
     border-radius: 6px;
     border: 1px solid var(--line);

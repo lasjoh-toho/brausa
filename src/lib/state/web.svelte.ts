@@ -74,8 +74,10 @@ class WebState {
   hidden = $state<HiddenRules>(store.get('webHidden', {}));
   /** Tabs not shown for this many minutes go to sleep (0: never). */
   sleepMinutes = $state<number>(store.get('webSleepMinutes', 20));
-  /** The sidebar shows the machine (places, folders) or the web (tabs, workspaces). */
-  side = $state<'machine' | 'web'>(store.get('sideTab', 'machine'));
+  /** The sidebar shows the machine (places, folders), the web (tabs, workspaces) or the settings. */
+  side = $state<'machine' | 'web' | 'settings'>(store.get<'machine' | 'web'>('sideTab', 'machine'));
+  /** The sidebar was closed when the settings opened in it: it closes again with them. */
+  private settingsHid = false;
   /** Asks the tab list to put the cursor in its search (⌘K). */
   findTabs = $state(0);
 
@@ -238,6 +240,22 @@ class WebState {
   setSide(side: 'machine' | 'web') {
     this.side = side;
     store.set('sideTab', side);
+  }
+
+  /** The gear: the settings in the sidebar, in place of the web or the machine; again: back. */
+  toggleSettings() {
+    if (app.sidebarOpen && this.side === 'settings') return this.closeSettings();
+    this.settingsHid = !app.sidebarOpen;
+    this.side = 'settings';
+    if (!app.sidebarOpen) app.toggleSidebar();
+  }
+
+  /** Back to the side shown before the settings (and the sidebar closed again if it was). */
+  closeSettings() {
+    if (this.side !== 'settings') return;
+    this.side = store.get<'machine' | 'web'>('sideTab', 'machine');
+    if (this.settingsHid && app.sidebarOpen) app.toggleSidebar();
+    this.settingsHid = false;
   }
 
   /** The tab list: in the sidebar (opened if needed), in full screen as the panel's menu. */

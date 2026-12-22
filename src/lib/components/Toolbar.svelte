@@ -2,7 +2,6 @@
   import { panels } from '../state/panels.svelte';
   import CoverExit from './CoverExit.svelte';
   import AppGlyph from './AppGlyph.svelte';
-  import Settings from './Settings.svelte';
   import { launcher } from '../state/launcher.svelte';
   import { updates } from '../state/updates.svelte';
   import { app } from '../state/app.svelte';
@@ -133,8 +132,6 @@
   </div>
 {/if}
 
-{#if app.settingsOpen}<Settings onclose={() => (app.settingsOpen = false)} />{/if}
-
 <header data-tauri-drag-region class="toolbar" class:compact use:fit class:bare={!app.sidebarOpen} class:over={!!app.preview} class:light={accent?.light && app.previewUnderBar} style:--tint={accent?.color}>
   <!-- Above the sidebar: the menu button, the name and the settings. -->
   <div class="brand" data-tauri-drag-region>
@@ -146,7 +143,7 @@
     </span>
     {#if app.backend.name === 'demo'}<span class="demo" title={t('sidebar.demoHint')}>Demo</span>{/if}
     <span class="grow" data-tauri-drag-region></span>
-    <button class="gear" class:dot={!!updates.available} title={t('settings.title')} aria-label={t('settings.title')} onclick={() => (app.settingsOpen = !app.settingsOpen)}>
+    <button class="gear" class:on={app.sidebarOpen && web.side === 'settings'} class:dot={!!updates.available} title={t('settings.title')} aria-label={t('settings.title')} aria-pressed={app.sidebarOpen && web.side === 'settings'} onclick={() => web.toggleSettings()}>
       <Icon name="gear" size={14} />
     </button>
   </div>
@@ -627,6 +624,11 @@
   .gear:hover {
     background: var(--bg-sunken);
     color: var(--fg);
+  }
+  .gear.on {
+    background: var(--bg-elev);
+    color: var(--fg);
+    box-shadow: 0 0 0 1px var(--line);
   }
   .gear.dot::after {
     content: '';
