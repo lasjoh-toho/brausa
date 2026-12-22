@@ -368,7 +368,6 @@
     <header>
       <Icon name="doc" size={14} />
       <span class="name" title={ref.path}>{ref.name}</span>
-      <span class="hint">{t('reader.hint')}</span>
       <button class="btn icon" class:on={finding} title={t('find.open')} onclick={() => (finding ? closeFind() : (finding = true))}><Icon name="search" size={14} /></button>
       <button class="btn icon" title={t('reader.openExternal')} onclick={() => board.openExternal(ref.path!)}><Icon name="open" size={14} /></button>
       <button class="btn icon" title={t('reader.close')} onclick={() => board.closeReader()}><Icon name="x" size={14} /></button>
@@ -381,7 +380,10 @@
     <div class="scroll" bind:this={scroller} bind:clientWidth={width} onpointerdown={down}>
       {#if error}
         <p class="msg err">{error === 'password' ? t('pdf.password') : error === 'invalid' ? t('pdf.invalid') : kind === 'pdf' ? t('pdf.failed', { error }) : error}</p>
-        {#if kind === 'pdf'}<button class="btn" onclick={() => void app.backend.openDefault(loadedPath)}>{t('pdf.openDefault')}</button>{/if}
+        {#if kind === 'pdf'}
+          {#if error !== 'password'}<button class="btn" onclick={() => void app.repairPdf(loadedPath)}>{t('pdf.repair')}</button>{/if}
+          <button class="btn" onclick={() => void app.backend.openDefault(loadedPath)}>{t('pdf.openDefault')}</button>
+        {/if}
       {:else if loading}
         <p class="msg">{t('reader.loading')}</p>
       {:else if kind === 'pdf'}
@@ -459,12 +461,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .hint {
-    margin-left: auto;
-    font-size: 11px;
-    color: var(--fg-faint);
-    white-space: nowrap;
-  }
+
   .scroll {
     flex: 1;
     min-height: 0;

@@ -14,6 +14,8 @@
   import AppGlyph from './AppGlyph.svelte';
   import { placeHue, placeKind } from '../core/placekind';
   import { launcher } from '../state/launcher.svelte';
+  import { web } from '../state/web.svelte';
+  import WebTabs from './WebTabs.svelte';
   import { t, tn, loc } from '../i18n/index.svelte';
 
   const homeEntry = $derived<Entry>({
@@ -35,14 +37,6 @@
   );
 
   /** New project being named (null: no input), project being renamed, project asking to confirm deletion. */
-  /** The drop zones as a menu under their button (drop files on a zone, click a folder zone to open it). */
-  let zonesOpen = $state<boolean>(store.get('zonesOpen', false));
-  function toggleZones() {
-    zonesOpen = !zonesOpen;
-    store.set('zonesOpen', zonesOpen);
-  }
-  const zones = $derived(app.gridConfig.cells.map((c, i) => ({ c, i })).filter((x) => !!x.c));
-
   /** A click on anything else in the sidebar puts the launcher strip away. */
   function closeLauncher(e: MouseEvent) {
     if (launcher.open && !(e.target as HTMLElement).closest('.programs')) launcher.toggle(false);
@@ -116,6 +110,9 @@
 </script>
 
 <aside class="sidebar" onclickcapture={closeLauncher}>
+  {#if web.side === 'web'}
+    <WebTabs />
+  {:else}
 
   <div class="grp" style:--g="212">
   <div class="section with-action places-head" class:hit={drag.active && drag.hit?.kind === 'places'} data-drop="places">
@@ -202,43 +199,6 @@
     <Icon name={launcher.open ? 'chevronDown' : 'chevron'} size={12} />
   </button>
 
-  <button
-    class="programs zones-btn"
-    class:on={zonesOpen}
-    class:hit={drag.hit?.kind === 'grid-trigger'}
-    aria-pressed={zonesOpen}
-    data-drop="grid-trigger"
-    title={t('toolbar.dropHint')}
-    onclick={toggleZones}
-  >
-    <PlaceIcon kind="downloads" hue={28} size={20} />
-    <span class="pname">{t('toolbar.drop')}</span>
-    <Icon name={zonesOpen ? 'chevronDown' : 'chevron'} size={12} />
-  </button>
-  {#if zonesOpen}
-    <div class="zones">
-      {#each zones as { c, i } (i)}
-        {#if c}
-          <button
-            class="zone"
-            class:hit={drag.hit?.kind === 'grid-cell' && drag.hit.cell === i}
-            data-drop="grid-cell"
-            data-cell={i}
-            style:--c={c.tag ? tagColor(c.tag) : 'var(--accent)'}
-            title={c.path ?? '#' + c.tag}
-            onclick={() => c.path && app.navigate(c.path)}
-          >
-            <Icon name={c.tag ? 'tag' : 'folder'} size={14} />
-            <span class="pname">{c.label}</span>
-          </button>
-        {/if}
-      {/each}
-      <button class="zone edit" onclick={() => (app.gridEditorOpen = true)}>
-        <Icon name="gear" size={13} />
-        <span class="pname">{t('sidebar.zonesEdit')}</span>
-      </button>
-    </div>
-  {/if}
 
   <div class="grp" style:--g="40">
   <div class="section with-action" title={t('sidebar.projectsEmpty')}>
@@ -431,6 +391,7 @@
       {/each}
     </div>
   {/if}
+  {/if}
 </aside>
 
 <style>
@@ -451,7 +412,8 @@
     margin: 6px -4px 0;
     padding: 2px 4px 8px;
     border-radius: 12px;
-    background: linear-gradient(180deg, hsl(var(--g) 70% 55% / var(--wash)) 0%, hsl(var(--g) 70% 55% / calc(var(--wash) * 0.35)) 55%, transparent 100%);
+    /* Quieter than before, closer to the Search browser's plain sidebar. */
+    background: linear-gradient(180deg, hsl(var(--g) 70% 55% / calc(var(--wash) * 0.5)) 0%, transparent 70%);
   }
   .grp > .section:first-child {
     margin-top: 10px;
@@ -481,60 +443,6 @@
     text-align: left;
     background: linear-gradient(90deg, hsl(186 70% 50% / calc(var(--wash) * 1.4)), hsl(186 70% 50% / calc(var(--wash) * 0.3)));
     box-shadow: inset 0 0 0 1px hsl(186 60% 50% / calc(var(--wash) * 2));
-  }
-  .programs.zones-btn {
-    margin-top: 4px;
-    background: linear-gradient(90deg, hsl(28 80% 55% / calc(var(--wash) * 1.4)), hsl(28 80% 55% / calc(var(--wash) * 0.3)));
-    box-shadow: inset 0 0 0 1px hsl(28 70% 50% / calc(var(--wash) * 2));
-  }
-  .programs.zones-btn:hover,
-  .programs.zones-btn.on {
-    background: linear-gradient(90deg, hsl(28 80% 55% / calc(var(--wash) * 2.6)), hsl(28 80% 55% / calc(var(--wash) * 0.8)));
-  }
-  .programs.zones-btn.hit {
-    background: var(--accent);
-    color: #fff;
-  }
-  :global(body.dragging) .zones-btn {
-    box-shadow: inset 0 0 0 1.5px var(--accent);
-  }
-  .zones {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-    padding: 4px 0 2px 12px;
-  }
-  .zone {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    height: 30px;
-    padding: 0 10px;
-    border-radius: 8px;
-    font-size: 14px;
-    color: var(--fg);
-    text-align: left;
-  }
-  .zone :global(svg) {
-    color: var(--c);
-    flex: none;
-  }
-  .zone:hover {
-    background: var(--bg-sunken);
-  }
-  :global(body.dragging) .zone:not(.edit) {
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent);
-  }
-  .zone.hit {
-    background: var(--c);
-    color: #fff;
-  }
-  .zone.hit :global(svg) {
-    color: #fff;
-  }
-  .zone.edit {
-    color: var(--fg-muted);
-    font-size: 13px;
   }
   .programs:hover,
   .programs.on {
@@ -600,31 +508,33 @@
     font-size: 11.5px;
     color: var(--fg-faint);
   }
+  /* Rows as quiet as the web side's tabs (the look of the Search browser). */
   .place {
     display: flex;
     align-items: center;
-    gap: 8px;
-    height: 28px;
+    gap: 9px;
+    height: 30px;
     padding: 0 8px;
-    border-radius: 7px;
+    border-radius: 8px;
+    font-size: 13px;
     color: var(--fg-muted);
     user-select: none;
   }
   /* Places and drives (the favourites): larger text, coloured icons. */
   .place[data-place],
   .place[data-drop='folder']:not([data-place]) {
-    gap: 10px;
-    height: 32px;
-    font-size: 14px;
+    gap: 9px;
+    height: 30px;
+    font-size: 13px;
     color: var(--fg);
   }
-  .place:hover,
-  .place.current {
-    background: color-mix(in srgb, var(--bg-sunken) 75%, transparent);
+  .place:hover {
+    background: color-mix(in srgb, var(--fg) 4%, transparent);
     color: var(--fg);
   }
   .place.current {
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 80%, transparent);
+    background: color-mix(in srgb, var(--fg) 8%, transparent);
+    color: var(--fg);
   }
   .place.hit {
     background: var(--accent-soft);

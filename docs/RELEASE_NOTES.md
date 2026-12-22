@@ -14,6 +14,23 @@ brausa is not signed by Apple or Microsoft, so the first start has to be allowed
 | Windows | `brausa_*_x64-setup.exe` or `.msi` | SmartScreen → **More info** → **Run anyway** |
 | Linux | `.AppImage` (make executable) or `.deb` | – |
 
+### New in 0.30
+
+- **Web / Machine:** top left now reads ☰ · Web · Machine · ⚙. The sidebar has two sides in one place: Machine shows places, projects and folders as before, Web shows the web panel's tabs and workspaces. Clicking the side shown closes the sidebar.
+- **Vertical tabs:** the web tabs as a list in the sidebar, with a search (⌘K / Ctrl+K, also while a page has the keyboard).
+- **Tabs stay awake, or sleep:** a tab you leave keeps its page (scroll position, forms, video). Tabs not shown for a while go to sleep and free their memory (setting at the bottom of the list: never, 5 to 60 minutes; at most 8 tabs stay awake). The moon puts a tab to sleep at once, the eye keeps it awake. Tabs come back (asleep) after a restart.
+- **Workspaces:** each with its own tabs, cookies and sign-ins, separate from the others (for example private, work, research). "General" keeps the web panel's existing sign-ins. Double click renames.
+- **Hide anything:** the crossed-out eye in the web panel, then click a cookie banner, an overlay or a sidebar: it stays gone on that site, also next time, before the page draws. ↑ widens the choice, Esc cancels. The arrow with the number shows everything hidden on the site again.
+- **Ad blocker before the page:** requests to known ad and tracking networks are no longer made at all (macOS and Linux with WebKit content rules, as Safari's content blockers; Windows through WebView2's request filter). The previous blocker in the page stays as a second layer.
+- Ideas taken from the Search browser (github.com/driceroland/Search, MIT); the code is brausa's own.
+- **Drop zones and tags** open as a full-height panel on the right (button in the toolbar). Files dropped on a tag get that tag.
+- **PDF repair:** "PDF reparieren" rebuilds a damaged PDF's cross-reference table (or uses qpdf if installed) and saves "Name (repariert).pdf" next to it.
+- **New app glyph**, the launcher closes after starting a program, explanatory hint texts are gone from the interface.
+- **Hidden formats** in Settings; `.tid` files are hidden by default.
+- **Canvas:** double click on a folder opens it as a window on its branch; double click on a window's title bar makes it the centre.
+- **Opens where you click:** brausa appears on the screen with the mouse pointer (start, Dock icon, menu-bar icon).
+- A map whose file is gone (deleted, or the project folder moved) no longer shows a red error: brausa opens another map and says so.
+
 ### New in 0.26
 
 - **Canvas (Leinwand):** a new view next to tiles, list and table. Folders are windows on a zoomable surface; clicking a subfolder opens it as its own window beside it, joined by a coloured line from its row. Three arrangements: to the right (deep paths), tree downwards (wide fan-out), star (root in the middle). Windows move by their title bar. Dragging files from one window into another moves them (⌥/Ctrl copies), with undo. Zoomed far out, windows show only name, counts and size. brausa remembers the open windows per folder and project.

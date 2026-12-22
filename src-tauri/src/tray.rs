@@ -41,11 +41,14 @@ pub fn setup<R: Runtime>(app: &tauri::App<R>) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Open over the whole screen, or put away when it is open that way already.
+/// Open over the whole screen, or put away when it is open that way or in full screen already.
 pub fn toggle<R: Runtime>(app: &AppHandle<R>) {
     let Some(w) = app.get_webview_window("main") else { return };
     let visible = w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false);
-    if visible && COVERING.load(Ordering::SeqCst) {
+    // Also in full screen (the green button, or a page's full-screen button) while brausa is in
+    // front: the icon puts brausa away. In front of it is another app: brausa comes back.
+    let full = COVERING.load(Ordering::SeqCst) || (w.is_fullscreen().unwrap_or(false) && w.is_focused().unwrap_or(false));
+    if visible && full {
         hide(app);
     } else {
         show(app, true);
@@ -54,10 +57,18 @@ pub fn toggle<R: Runtime>(app: &AppHandle<R>) {
 
 fn show<R: Runtime>(app: &AppHandle<R>, cover: bool) {
     let Some(w) = app.get_webview_window("main") else { return };
+    // In full screen already: only brought to the front.
+    let cover = cover && !w.is_fullscreen().unwrap_or(false);
     let fade = cover && !COVERING.load(Ordering::SeqCst);
     if fade {
         // Comes in softly, as windows did in Aqua (the page zooms in from the icon, see App.svelte).
         mac::set_alpha(&w, 0.0);
+    }
+    if !COVERING.load(Ordering::SeqCst) {
+        // Covers the screen whose menu bar was clicked.
+        if let Some(win) = app.get_window("main") {
+            crate::screen::to_pointer_screen(&win);
+        }
     }
     let _ = w.unminimize();
     let _ = w.show();

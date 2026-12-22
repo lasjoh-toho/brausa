@@ -15,16 +15,17 @@ import { drag, type DropHit } from './drag.svelte';
 import type { Entry } from '../core/types';
 import type { NoteCard } from '../core/map';
 import { addVisit, setTitle, toggleBookmark, toUrl, type WebLibrary, type WebPage } from '../core/web';
+import { addHidden, clearHidden, hiddenOn, keepable, newSpaceId, siteOf, sleepers, type HiddenRules, type TabLike, type WebSpace } from '../core/webtabs';
 
 export { toUrl };
 
-export interface WebTab {
-  id: number;
-  url: string;
-  title: string;
+export interface WebTab extends TabLike {
   /** A local website: its folder and whether its scripts run. */
   local: { root: string; file: string; scripts: boolean } | null;
 }
+
+/** Awake tabs at most (the oldest beyond that go to sleep). */
+const MAX_AWAKE = 8;
 
 class WebState {
   open = $state(store.get('webOpen', false));
@@ -57,20 +58,51 @@ class WebState {
   rect: WebBounds | null = null;
   private listening = false;
 
-  /** Open tabs; the panel shows the active one (switching loads its page again). */
-  tabs = $state<WebTab[]>([]);
+  /** Open tabs of all workspaces; the panel shows the active one. Awake tabs keep their page
+   *  (own webview), sleeping ones load it again when shown. Kept for the next start (asleep). */
+  tabs = $state<WebTab[]>(
+    store.get<Pick<WebTab, 'id' | 'url' | 'title' | 'space' | 'awake'>[]>('webTabs', []).map((t) => ({ ...t, local: null, asleep: true, used: 0 }))
+  );
   activeTab = $state(0);
-  private tabSeq = 0;
+  private tabSeq = Math.max(0, ...this.tabs.map((t) => t.id));
   /** The panel fills the whole window. */
   fullscreen = $state(false);
+  /** Workspaces: each with its own tabs, cookies and logins. */
+  spaces = $state<WebSpace[]>(store.get('webSpaces', [{ id: '', name: '' }]));
+  space = $state<string>(store.get('webSpace', ''));
+  /** Elements the user hid, per site. */
+  hidden = $state<HiddenRules>(store.get('webHidden', {}));
+  /** Tabs not shown for this many minutes go to sleep (0: never). */
+  sleepMinutes = $state<number>(store.get('webSleepMinutes', 20));
+  /** The sidebar shows the machine (places, folders) or the web (tabs, workspaces). */
+  side = $state<'machine' | 'web'>(store.get('sideTab', 'machine'));
+  /** Asks the tab list to put the cursor in its search (⌘K). */
+  findTabs = $state(0);
+
+  constructor() {
+    setInterval(() => this.sleepIdle(), 60_000);
+  }
 
   private get tab(): WebTab | undefined {
     return this.tabs.find((x) => x.id === this.activeTab);
   }
 
+  /** Tabs of the workspace shown. */
+  get spaceTabs(): WebTab[] {
+    return this.tabs.filter((t) => t.space === this.space);
+  }
+
+  private saveTabs() {
+    store.set('webTabs', keepable(this.tabs));
+  }
+
+  private setup() {
+    return { adblock: this.adblock, hidden: $state.snapshot(this.hidden), space: this.tab?.space ?? this.space };
+  }
+
   /** A new tab, with a page or the speed dial. */
   newTab(url?: string) {
-    const tab: WebTab = { id: ++this.tabSeq, url: '', title: '', local: null };
+    const tab: WebTab = { id: ++this.tabSeq, url: '', title: '', local: null, space: this.space, asleep: true, used: Date.now() };
     this.tabs = [...this.tabs, tab];
     this.activeTab = tab.id;
     if (url) void this.go(url);
@@ -82,31 +114,157 @@ class WebState {
 
   switchTab(id: number) {
     const tab = this.tabs.find((x) => x.id === id);
-    if (!tab || id === this.activeTab) return;
+    if (!tab) return;
+    if (tab.space !== this.space) {
+      this.space = tab.space;
+      store.set('webSpace', tab.space);
+    }
+    if (id === this.activeTab && !this.home && this.mode === 'web') return;
     this.activeTab = id;
+    tab.used = Date.now();
     if (!tab.url) return this.goHome();
     this.local = tab.local;
-    void this.show(tab.url);
+    void this.reveal(tab);
+  }
+
+  /** An awake tab comes back as it was; a sleeping one loads its page again. */
+  private async reveal(tab: WebTab) {
+    this.toggle(true);
+    this.home = false;
+    this.mode = 'web';
+    this.url = tab.url;
+    this.title = tab.title;
+    if (!tab.asleep && this.started && this.rect) {
+      const ok = await app.backend.webShow(tab.id, this.rect).catch(() => false);
+      if (ok) return;
+    }
+    await this.show(tab.url);
   }
 
   closeTab(id: number) {
-    const i = this.tabs.findIndex((x) => x.id === id);
-    if (i < 0) return;
-    const rest = this.tabs.filter((x) => x.id !== id);
-    this.tabs = rest;
+    const i = this.spaceTabs.findIndex((x) => x.id === id);
+    const others = this.spaceTabs.filter((x) => x.id !== id);
+    void app.backend.webSleep(id).catch(() => {});
+    this.tabs = this.tabs.filter((x) => x.id !== id);
+    this.saveTabs();
     if (id !== this.activeTab) return;
-    const next = rest[Math.min(i, rest.length - 1)];
-    if (next) {
-      this.activeTab = -1;
-      this.switchTab(next.id);
-    } else this.newTab();
+    const next = others[Math.min(Math.max(i, 0), others.length - 1)];
+    if (next) this.switchTab(next.id);
+    else this.newTab();
+  }
+
+  /** Lets a tab sleep now: its page leaves memory and loads again when shown. */
+  sleepTab(id: number) {
+    const tab = this.tabs.find((x) => x.id === id);
+    if (!tab) return;
+    tab.asleep = true;
+    void app.backend.webSleep(id).catch(() => {});
+    if (id === this.activeTab) this.goHome();
+  }
+
+  /** Keeps a tab awake whatever the sleep setting says (or lets it sleep again). */
+  toggleAwake(id: number) {
+    const tab = this.tabs.find((x) => x.id === id);
+    if (!tab) return;
+    tab.awake = !tab.awake;
+    this.saveTabs();
+  }
+
+  setSleepMinutes(m: number) {
+    this.sleepMinutes = m;
+    store.set('webSleepMinutes', m);
+    this.sleepIdle();
+  }
+
+  /** Tabs not shown for a while go to sleep, and the oldest beyond MAX_AWAKE. */
+  private sleepIdle() {
+    const shown = this.home || this.mode !== 'web' ? -1 : this.activeTab;
+    for (const id of sleepers(this.tabs, shown, Date.now(), this.sleepMinutes, MAX_AWAKE)) {
+      const tab = this.tabs.find((x) => x.id === id);
+      if (tab) tab.asleep = true;
+      void app.backend.webSleep(id).catch(() => {});
+    }
   }
 
   /** The page shown before any tab existed becomes the first tab. */
   private newTabFor(url: string) {
-    const tab: WebTab = { id: ++this.tabSeq, url, title: '', local: this.local };
+    const tab: WebTab = { id: ++this.tabSeq, url, title: '', local: this.local, space: this.space, asleep: true, used: Date.now() };
     this.tabs = [...this.tabs, tab];
     this.activeTab = tab.id;
+  }
+
+  // ---------------------------------------------------------------- workspaces
+
+  switchSpace(id: string) {
+    if (id === this.space) return;
+    this.space = id;
+    store.set('webSpace', id);
+    const last = [...this.spaceTabs].sort((a, b) => b.used - a.used)[0];
+    if (last) this.switchTab(last.id);
+    else this.newTab();
+  }
+
+  addSpace(name: string) {
+    const id = newSpaceId(this.spaces.map((x) => x.id));
+    this.spaces = [...this.spaces, { id, name: name.trim() || id }];
+    store.set('webSpaces', $state.snapshot(this.spaces));
+    this.switchSpace(id);
+  }
+
+  renameSpace(id: string, name: string) {
+    this.spaces = this.spaces.map((x) => (x.id === id ? { ...x, name: name.trim() } : x));
+    store.set('webSpaces', $state.snapshot(this.spaces));
+  }
+
+  /** Removes a workspace and closes its tabs (its website data stays on disk). */
+  removeSpace(id: string) {
+    if (!id) return;
+    for (const t of this.tabs.filter((x) => x.space === id)) void app.backend.webSleep(t.id).catch(() => {});
+    this.tabs = this.tabs.filter((x) => x.space !== id);
+    this.spaces = this.spaces.filter((x) => x.id !== id);
+    store.set('webSpaces', $state.snapshot(this.spaces));
+    this.saveTabs();
+    if (this.space === id) {
+      this.space = '';
+      store.set('webSpace', '');
+      const last = [...this.spaceTabs].sort((a, b) => b.used - a.used)[0];
+      if (last) this.switchTab(last.id);
+      else this.goHome();
+    }
+  }
+
+  // ---------------------------------------------------------------- sidebar and hidden elements
+
+  setSide(side: 'machine' | 'web') {
+    this.side = side;
+    store.set('sideTab', side);
+  }
+
+  /** The tab list: in the sidebar (opened if needed), in full screen as the panel's menu. */
+  showTabs(find = false) {
+    this.setSide('web');
+    if (!app.sidebarOpen && !this.fullscreen) app.toggleSidebar();
+    if (find) this.findTabs++;
+  }
+
+  /** Elements hidden on the site shown. */
+  get hiddenHere(): string[] {
+    return hiddenOn(this.hidden, siteOf(this.url));
+  }
+
+  /** Lets the user click the element to hide on this site. */
+  async pickHidden() {
+    const site = siteOf(this.url);
+    if (!site || !this.started || this.home) return;
+    await app.backend.webPick(t('webpane.hideHint', { site })).catch((e) => app.toast(String(e).replace(/^Error: /, ''), true));
+  }
+
+  /** Everything hidden on the site shown comes back (the page loads again). */
+  showHidden() {
+    const site = siteOf(this.url);
+    this.hidden = clearHidden(this.hidden, site);
+    store.set('webHidden', $state.snapshot(this.hidden));
+    if (this.url) void this.show(this.url);
   }
 
   /** The panel fills the window and the window the screen (Esc or the button ends it). */
@@ -128,6 +286,23 @@ class WebState {
   }
 
   private event(e: WebEvent) {
+    if (e.kind === 'nav' || e.kind === 'title') {
+      // A tab in the background: only its entry changes.
+      const bg = this.tabs.find((x) => x.id === e.tab);
+      if (e.tab !== this.activeTab) {
+        if (bg && e.kind === 'nav' && bg.url !== e.url) ((bg.url = e.url), (bg.title = ''));
+        if (bg && e.kind === 'title') bg.title = e.title;
+        if (bg) this.saveTabs();
+        return;
+      }
+    }
+    if (e.kind === 'hide') {
+      this.hidden = addHidden(this.hidden, e.site, e.selector);
+      store.set('webHidden', $state.snapshot(this.hidden));
+      app.toast(t('webpane.hiddenDone', { site: e.site }));
+      return;
+    }
+    if (e.kind === 'tabs') return this.showTabs(true);
     if (e.kind === 'nav') {
       if (e.url !== this.url) this.title = '';
       this.url = e.url;
@@ -138,10 +313,13 @@ class WebState {
       if (tab.url !== e.url) tab.title = '';
       tab.url = e.url;
       tab.local = this.local;
+      tab.asleep = false;
+      this.saveTabs();
       if (!e.loading) this.visit();
     } else if (e.kind === 'title') {
       this.title = e.title;
       if (this.tab) this.tab.title = e.title;
+      this.saveTabs();
       this.edit(this.visitScope, (l) => ({ history: setTitle(l.history, this.url, e.title), bookmarks: setTitle(l.bookmarks, this.url, e.title) }));
     }
     else if (e.kind === 'download') void this.downloaded(e.path, e.success);
@@ -399,7 +577,11 @@ class WebState {
     try {
       await app.backend.webTarget(this.target());
       if (!this.rect) await new Promise((r) => requestAnimationFrame(r));
-      await app.backend.webOpen(url, this.rect ?? { x: 0, y: 0, w: 1, h: 1 }, this.adblock);
+      if (!this.tab) this.newTabFor(url);
+      const tab = this.tab!;
+      tab.used = Date.now();
+      await app.backend.webOpen(tab.id, url, this.rect ?? { x: 0, y: 0, w: 1, h: 1 }, this.setup());
+      tab.asleep = false;
       this.started = true;
     } catch (e) {
       app.toast(String(e).replace(/^Error: /, ''), true);

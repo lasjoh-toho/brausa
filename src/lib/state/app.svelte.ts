@@ -157,6 +157,12 @@ class AppState {
   desc = $state(this.recursive ? store.get('descFlat', false) : store.get('desc', false));
   /** Show system files (only offered inside a chosen folder or with a search of at least five characters). */
   showSystem = $state(false);
+  /** File formats the user hides everywhere (extensions without dot); "Show system files" shows them again. */
+  hiddenExts = $state<string[]>(store.get('hiddenExts', ['tid']));
+  setHiddenExts(exts: string[]) {
+    this.hiddenExts = exts;
+    store.set('hiddenExts', exts);
+  }
   /** A story is being presented: no sidebar, no toolbar, the window full screen. */
   presenting = $state(false);
   setPresenting(on: boolean) {
@@ -283,6 +289,16 @@ class AppState {
   tagSource = $state<'selection' | 'staging' | null>(null);
 
   /** Tag the selection, else what lies in the tray. */
+  /** The panel on the right with the drop zones and the tags (full height). */
+  zonesOpen = $state<boolean>(store.get('zonesPanel', false));
+  toggleZones(open = !this.zonesOpen) {
+    if (open === this.zonesOpen) return;
+    this.zonesOpen = open;
+    store.set('zonesPanel', open);
+    if (open) panels.opened('zones');
+    else panels.closed('zones');
+  }
+
   openTags() {
     if (this.selection.size) this.tagSource = 'selection';
     else if (this.staging.length) this.tagSource = 'staging';
@@ -326,6 +342,7 @@ class AppState {
       // Documents found by their text keep their names.
       search: this.searchMode === 'filter' && !this.contentWords ? this.search : '',
       funnel: this.funnel,
+      hideExts: this.showSystem && this.systemAllowed ? null : this.hiddenExts,
       cats: this.typeFilter ? parseCategories(this.typeFilter) : null,
       // A search shows the folders it finds, in Stream too.
       showDirs: (!this.recursive || !!this.findText) && !this.typeFilter && !this.project && !this.contentWords,
@@ -1590,6 +1607,23 @@ class AppState {
     }
   }
 
+  /** "PDF reparieren": a repaired copy next to the original, shown selected. */
+  async repairPdf(path: string) {
+    try {
+      const r = await this.backend.pdfRepair(path);
+      this.toast(t(r.via === 'qpdf' ? 'pdf.repairedQpdf' : 'pdf.repaired', { name: basename(r.path) }));
+      await this.refresh();
+      if (dirname(r.path) === this.cwd) {
+        this.selection.clear();
+        this.selection.add(r.path);
+      }
+      return r.path;
+    } catch (err) {
+      this.toast(String(err).replace(/^Error: /, ''), true);
+      return null;
+    }
+  }
+
   async reveal(e: Entry) {
     try {
       await this.backend.reveal(e.path);
@@ -1637,3 +1671,4 @@ class AppState {
 
 export const app = new AppState();
 panels.register('side', () => !!app.pane, () => app.setPane(null));
+panels.register('zones', () => app.zonesOpen, () => app.toggleZones(false));

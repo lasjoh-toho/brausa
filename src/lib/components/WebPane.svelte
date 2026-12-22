@@ -12,6 +12,7 @@
   import Icon from './Icon.svelte';
   import FindBar from './FindBar.svelte';
   import { filterPages, shortUrl } from '../core/web';
+  import { siteOf } from '../core/webtabs';
   import { board, READABLE, VIEWABLE } from '../state/board.svelte';
   import FileViewer from './FileViewer.svelte';
   import FileActions from './FileActions.svelte';
@@ -68,11 +69,21 @@
     const ro = new ResizeObserver(measure);
     if (view) ro.observe(view);
     window.addEventListener('resize', measure);
+    // ⌘K / Ctrl+K: the tab list with its search (inside a page, webtabs.js asks for it).
+    const findTabs = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k' && web.open) {
+        e.preventDefault();
+        if (web.fullscreen) tabsOpen = true;
+        else web.showTabs(true);
+      }
+    };
+    window.addEventListener('keydown', findTabs);
     // Panels around it change size without resizing this element (sidebar, second panel).
     const timer = setInterval(measure, 500);
     return () => {
       ro.disconnect();
       window.removeEventListener('resize', measure);
+      window.removeEventListener('keydown', findTabs);
       clearInterval(timer);
       void web.place({ x: 0, y: 0, w: 1, h: 1 }, false);
     };
@@ -221,19 +232,27 @@
     <button class="btn icon" class:on={web.adblock} onclick={() => web.setAdblock(!web.adblock)} title={web.adblock ? t('webpane.adblockOn') : t('webpane.adblockOff')} aria-label={t('webpane.adblock')}>
       <Icon name="shield" size={13} />
     </button>
+    <button class="btn icon" disabled={!web.started || web.home} onclick={() => web.pickHidden()} title={t('webpane.hideTitle')} aria-label={t('webpane.hide')}>
+      <Icon name="eyeOff" size={13} />
+    </button>
+    {#if web.hiddenHere.length && !web.home}
+      <button class="btn hidden-n" onclick={() => web.showHidden()} title={t('webpane.showHidden', { site: siteOf(web.url), n: web.hiddenHere.length })}>
+        <Icon name="undo" size={11} />{web.hiddenHere.length}
+      </button>
+    {/if}
     <button class="btn icon rec-btn" class:rec={web.collect} onclick={() => web.toggleCollect()} title={web.collect ? t('webpane.collectOn') : t('webpane.collectOff')} aria-label={t('webpane.collect')}>
       <span class="dot"></span>
     </button>
     <span class="grow"></span>
     <!-- Tabs: the open pages, switch, close, open a new one. -->
     <div class="tabsbox">
-      <button class="btn" class:on={tabsOpen} onclick={() => (tabsOpen = !tabsOpen)} title={t('webpane.tabsTitle')}>
-        <Icon name="layers" size={12} />{tn('webpane.tabs', Math.max(web.tabs.length, 1))}
+      <button class="btn" class:on={tabsOpen} onclick={() => (web.fullscreen ? (tabsOpen = !tabsOpen) : web.showTabs())} title={t('webpane.tabsTitle')}>
+        <Icon name="layers" size={12} />{tn('webpane.tabs', Math.max(web.spaceTabs.length, 1))}
       </button>
       <button class="btn icon" onclick={() => ((tabsOpen = false), web.newTab())} title={t('webpane.newTab')} aria-label={t('webpane.newTab')}><Icon name="plus" size={12} /></button>
       {#if tabsOpen}
         <div class="tablist" role="menu">
-          {#each web.tabs as tab (tab.id)}
+          {#each web.spaceTabs as tab (tab.id)}
             <div class="tabrow" class:on={tab.id === web.activeTab}>
               <button class="pick" onclick={() => ((tabsOpen = false), web.switchTab(tab.id))} title={tab.url}>
                 <Icon name={tab.local ? 'folder' : 'globe'} size={11} />
@@ -347,8 +366,6 @@
           <div class="start">
             <Icon name="globe" size={28} />
             <p>{t('webpane.startHint')}</p>
-            <p class="muted">{t('webpane.startInfo')}</p>
-            <p class="muted">{t('webpane.startLocal')}</p>
           </div>
         {/if}
       </div>
@@ -755,6 +772,10 @@
   }
   .web.fullscreen .grip {
     display: none;
+  }
+  .hidden-n {
+    gap: 3px;
+    font-size: 11px;
   }
   .tabsbox {
     position: relative;

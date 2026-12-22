@@ -45,6 +45,7 @@
             : []),
           ...(one?.kind === 'file' ? [{ label: t('menu.preview'), icon: 'eye', key: t('menu.keySpace'), run: onPreview }] : []),
           ...(one && (one.ext === 'html' || one.ext === 'htm') ? [{ label: t('menu.openInWeb'), icon: 'globe', run: () => web.openLocal(one.path) }] : []),
+          ...(one?.ext === 'pdf' ? [{ label: t('pdf.repair'), icon: 'wrench', run: () => void app.repairPdf(one.path) }] : []),
           ...(one && elsewhere ? [{ label: t('menu.goToFolder'), icon: 'folder', run: () => void app.goToFolderOf(one) }] : []),
           ...(one ? [{ label: isMac ? t('menu.revealFinder') : t('menu.revealFiles'), icon: 'folder', run: () => app.reveal(one) }] : []),
           null,

@@ -12,6 +12,7 @@ import type {
   LibraryInfo,
   ProjectInfo,
   WebBounds,
+  WebSetup,
   WebEvent,
   MapInfo,
   MediaInfo,
@@ -220,6 +221,10 @@ export class TauriBackend implements Backend {
     return invoke<void>('open_default', { path });
   }
 
+  pdfRepair(path: string) {
+    return invoke<{ path: string; via: 'lopdf' | 'qpdf' }>('pdf_repair', { path });
+  }
+
   apps() {
     return invoke<AppInfo[]>('apps');
   }
@@ -290,8 +295,20 @@ export class TauriBackend implements Backend {
     return invoke<Entry[]>('project_entries', { id });
   }
 
-  webOpen(url: string, bounds: WebBounds, adblock: boolean) {
-    return invoke<void>('web_open', { url, bounds, adblock });
+  webOpen(tab: number, url: string, bounds: WebBounds, setup: WebSetup) {
+    return invoke<void>('web_open', { tab, url, bounds, setup });
+  }
+
+  webShow(tab: number, bounds: WebBounds) {
+    return invoke<boolean>('web_show', { tab, bounds });
+  }
+
+  webSleep(tab: number) {
+    return invoke<void>('web_sleep', { tab });
+  }
+
+  webPick(hint: string) {
+    return invoke<void>('web_pick', { hint });
   }
 
   webCollectImages(dir: string, min: number, exts: string[]) {
@@ -356,8 +373,10 @@ export class TauriBackend implements Backend {
 
   async onWeb(cb: (e: WebEvent) => void) {
     const offs = await Promise.all([
-      listen<{ url: string; loading: boolean }>('web-nav', (ev) => cb({ kind: 'nav', ...ev.payload })),
-      listen<string>('web-title', (ev) => cb({ kind: 'title', title: ev.payload })),
+      listen<{ tab: number; url: string; loading: boolean }>('web-nav', (ev) => cb({ kind: 'nav', ...ev.payload })),
+      listen<{ tab: number; title: string }>('web-title', (ev) => cb({ kind: 'title', ...ev.payload })),
+      listen<{ site: string; selector: string }>('web-hide', (ev) => cb({ kind: 'hide', ...ev.payload })),
+      listen('web-tabs', () => cb({ kind: 'tabs' })),
       listen<{ url: string; path: string | null; success: boolean }>('web-download', (ev) => cb({ kind: 'download', ...ev.payload })),
       listen<{ path: string; wiki: string | null; error: string | null }>('wiki-saved', (ev) => cb({ kind: 'saved', ...ev.payload })),
       listen<string>('web-newtab', (ev) => cb({ kind: 'newtab', url: ev.payload })),

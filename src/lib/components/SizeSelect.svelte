@@ -45,7 +45,6 @@
       <option>GB</option>
     </select>
   </div>
-  <p class="hint">{t('sizeselect.hint', { pattern })}</p>
   <div class="acts">
     <button class="btn" onclick={onclose}>{t('common.cancel')}</button>
     <button class="btn primary" onclick={apply}>{t('sizeselect.select')}</button>
@@ -93,11 +92,7 @@
   input {
     width: 80px;
   }
-  .hint {
-    margin: 0;
-    font-size: 12px;
-    color: var(--fg-faint);
-  }
+
   .acts {
     display: flex;
     justify-content: flex-end;

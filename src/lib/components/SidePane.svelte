@@ -165,7 +165,7 @@
       {#if !error}<p class="msg">{t('panel.empty')}</p>{/if}
     {/each}
   </div>
-  <div class="foot">{tn('common.objects', entries.length)}{sel.size ? ` · ${t('panel.selected', { n: sel.size })}` : ''} · {t('panel.dragHint')}</div>
+  <div class="foot">{tn('common.objects', entries.length)}{sel.size ? ` · ${t('panel.selected', { n: sel.size })}` : ''}</div>
 </aside>
 
 <style>

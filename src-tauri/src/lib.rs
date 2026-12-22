@@ -13,8 +13,11 @@ mod tw;
 mod media;
 mod meta;
 mod projects;
+mod shield;
 mod web;
 mod sizes;
+mod pdfrepair;
+mod screen;
 #[cfg(desktop)]
 mod tray;
 
@@ -448,8 +451,27 @@ async fn project_entries(state: State<'_, Index>, projs: State<'_, Projs>, id: S
 }
 
 #[tauri::command]
-async fn web_open(app: AppHandle, web: State<'_, web::Web>, url: String, bounds: web::Bounds, adblock: bool) -> CmdResult<()> {
-    web.open(&app, &url, bounds, adblock)
+async fn web_open(app: AppHandle, web: State<'_, web::Web>, tab: u32, url: String, bounds: web::Bounds, setup: web::Setup) -> CmdResult<()> {
+    web.open(&app, tab, &url, bounds, setup)
+}
+
+/// Shows an awake tab of the web panel; false when it sleeps.
+#[tauri::command]
+async fn web_show(app: AppHandle, web: State<'_, web::Web>, tab: u32, bounds: web::Bounds) -> CmdResult<bool> {
+    web.show(&app, tab, bounds)
+}
+
+/// Lets a tab of the web panel sleep (or closes it): its page leaves memory.
+#[tauri::command]
+async fn web_sleep(app: AppHandle, web: State<'_, web::Web>, tab: u32) -> CmdResult<()> {
+    web.sleep(&app, tab)
+}
+
+/// The element picker in the page: a click hides an element on that site for good.
+#[tauri::command]
+async fn web_pick(app: AppHandle, hint: String) -> CmdResult<()> {
+    let a = app.clone();
+    tauri::async_runtime::spawn_blocking(move || a.state::<web::Web>().pick(&a, &hint)).await.map_err(err)?
 }
 
 /// Saves the pictures of the page shown in the web panel into `dir` (each only once).
@@ -576,7 +598,7 @@ fn web_cookie(a: &AppHandle, name: &str) -> CmdResult<Option<String>> {
     let url = a.state::<Wikis>().0.lock().map_err(err)?.web_url(name);
     Ok(url
         .and_then(|u| tauri::Url::parse(&u).ok())
-        .and_then(|u| a.get_webview(web::LABEL)?.cookies_for_url(u).ok())
+        .and_then(|u| a.state::<web::Web>().first_space_view(a)?.cookies_for_url(u).ok())
         .map(|cs| cs.iter().map(|c| format!("{}={}", c.name(), c.value())).collect::<Vec<_>>().join("; "))
         .filter(|c| !c.is_empty()))
 }
@@ -1016,6 +1038,13 @@ fn tray_hide(app: AppHandle) {
     let _ = app;
 }
 
+/// A repaired copy of a PDF next to it.
+#[tauri::command]
+async fn pdf_repair(app: AppHandle, path: String) -> CmdResult<pdfrepair::Repaired> {
+    let p = real_path(&app, &path)?;
+    tauri::async_runtime::spawn_blocking(move || pdfrepair::repair(&p)).await.map_err(|e| e.to_string())?.map_err(|e| e.to_string())
+}
+
 /// The free height at the top of the screen (the notch) while brausa covers it, in CSS pixels.
 #[tauri::command]
 fn cover_inset(app: AppHandle) -> f64 {
@@ -1110,7 +1139,9 @@ pub fn run() {
             let window = tauri::window::WindowBuilder::new(app, "main")
                 .title("brausa")
                 .inner_size(1360.0, 860.0)
-                .min_inner_size(800.0, 500.0);
+                .min_inner_size(800.0, 500.0)
+                // Shown once it stands on the screen with the mouse pointer (see screen.rs).
+                .visible(false);
             #[cfg(target_os = "macos")]
             let window = window.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
             let window = window.build()?;
@@ -1122,6 +1153,8 @@ pub fn run() {
             )?;
             #[cfg(target_os = "linux")]
             web::prepare_window(&window)?;
+            screen::to_pointer_screen(&window);
+            window.show()?;
             // The icon in the menu bar / tray: opens brausa over the screen and puts it away.
             #[cfg(desktop)]
             if let Err(e) = tray::setup(app) {
@@ -1182,6 +1215,7 @@ pub fn run() {
             tray_drag_out,
             tray_hide,
             cover_inset,
+            pdf_repair,
             launch_app,
             reveal,
             libraries,
@@ -1215,6 +1249,9 @@ pub fn run() {
             save_smart_folders,
             compress,
             web_open,
+            web_show,
+            web_sleep,
+            web_pick,
             web_place,
             web_close,
             web_go,
@@ -1257,6 +1294,18 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while running brausa")
         .run(|_app, _ev| {
+            // A click on the Dock icon while brausa runs: brausa comes to the screen of that Dock.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = _ev {
+                if !tray::covering() {
+                    if let Some(w) = _app.get_window("main") {
+                        screen::to_pointer_screen(&w);
+                        let _ = w.unminimize();
+                        let _ = w.show();
+                        let _ = w.set_focus();
+                    }
+                }
+            }
             // Files dropped on the Dock icon (or opened with brausa from Finder): into the Ablage.
             #[cfg(any(target_os = "macos", target_os = "ios"))]
             if let tauri::RunEvent::Opened { urls } = _ev {

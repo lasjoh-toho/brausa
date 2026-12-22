@@ -22,7 +22,50 @@ use tauri::{
     AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl,
 };
 
-pub const LABEL: &str = "web";
+/// Each tab of the panel that is awake has its own webview, labelled `web-<tab>`;
+/// a sleeping tab has none (its page is loaded again when it is shown).
+pub const PREFIX: &str = "web-";
+
+pub fn tab_label(tab: u32) -> String {
+    format!("{PREFIX}{tab}")
+}
+
+/// What a tab's webview is made with; a change makes it anew.
+#[derive(Clone, Default, serde::Deserialize, Serialize, PartialEq)]
+pub struct Setup {
+    /// The ad blocker (both layers, see shield.rs).
+    pub adblock: bool,
+    /// Elements hidden per site.
+    #[serde(default)]
+    pub hidden: crate::shield::Hidden,
+    /// The workspace: its own cookies, logins and storage ('' = the first one).
+    #[serde(default)]
+    pub space: String,
+}
+
+/// Where a workspace keeps its website data ('' keeps the panel's old folder and logins).
+fn space_dir(app: &AppHandle, space: &str) -> Result<PathBuf, String> {
+    let base = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    if space.is_empty() {
+        return Ok(base.join("web"));
+    }
+    let safe: String = space.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').take(40).collect();
+    Ok(base.join("web-spaces").join(if safe.is_empty() { "x".into() } else { safe }))
+}
+
+/// macOS keeps website data per 16-byte identifier.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn space_id(space: &str) -> [u8; 16] {
+    if space.is_empty() {
+        return *b"brausa-web-panel";
+    }
+    let a = crate::shield::fnv(space.as_bytes()).to_le_bytes();
+    let b = crate::shield::fnv(format!("{space}/brausa").as_bytes()).to_le_bytes();
+    let mut id = [0u8; 16];
+    id[..8].copy_from_slice(&a);
+    id[8..].copy_from_slice(&b);
+    id
+}
 
 /// Linux: GTK stacks a window's webviews in a box. To lay the web panel over
 /// brausa instead, brausa's webview goes into a GtkOverlay whose top layer is a
@@ -90,8 +133,21 @@ pub struct Bounds {
 
 #[derive(Serialize, Clone)]
 struct Nav {
+    tab: u32,
     url: String,
     loading: bool,
+}
+
+#[derive(Serialize, Clone)]
+struct Title {
+    tab: u32,
+    title: String,
+}
+
+#[derive(Serialize, Clone)]
+struct Hide {
+    site: String,
+    selector: String,
 }
 
 #[derive(Serialize, Clone)]
@@ -115,14 +171,14 @@ pub struct Web {
     port: Mutex<Option<u16>>,
     /// Where each running download goes (macOS does not report the path when it finishes).
     pending: Mutex<HashMap<String, PathBuf>>,
-    /// Whether the panel was created with the ad blocker (changing it recreates the panel).
-    adblock: Mutex<Option<bool>>,
+    /// The setup each awake tab's webview was made with, by label.
+    made: Mutex<HashMap<String, Setup>>,
+    /// The label of the tab on screen.
+    active: Mutex<Option<String>>,
     /// Pictures already saved by the collector (by address).
     collected: Mutex<HashSet<String>>,
 }
 
-/// Runs before every page when the ad blocker is on.
-const ADBLOCK: &str = include_str!("adblock.js");
 /// Lets marked text, pictures and links be dragged out of the panel (see webdrag.js).
 const DRAG: &str = include_str!("webdrag.js");
 /// Turns links for a new window into tabs of the panel.
@@ -176,40 +232,44 @@ impl Web {
         self.target.lock().ok().and_then(|t| t.clone()).or_else(dirs::download_dir).unwrap_or_else(std::env::temp_dir)
     }
 
-    /// Opens (or navigates) the panel at `url` and puts it at `b` (CSS pixels of the main window).
-    pub fn open(&self, app: &AppHandle, url: &str, b: Bounds, adblock: bool) -> Result<(), String> {
+    /// Opens (or navigates) tab `tab` at `url`, shows it and puts it at `b` (CSS pixels of the main window).
+    pub fn open(&self, app: &AppHandle, tab: u32, url: &str, b: Bounds, setup: Setup) -> Result<(), String> {
         let url = Url::parse(url).map_err(|e| crate::tr!(format!("Ungültige Adresse: {e}"), format!("Invalid address: {e}")))?;
         if !allowed(&url) {
             return Err(crate::tr!(format!("„{}“-Adressen öffnet das Web-Fenster nicht", url.scheme()), format!("The web panel does not open “{}” addresses", url.scheme())));
         }
-        let same = self.adblock.lock().map(|a| *a == Some(adblock)).unwrap_or(false);
-        if let Some(w) = app.get_webview(LABEL) {
+        let label = tab_label(tab);
+        let same = self.made.lock().map(|m| m.get(&label) == Some(&setup)).unwrap_or(false);
+        if let Some(w) = app.get_webview(&label) {
             if same {
                 w.navigate(url).map_err(|e| e.to_string())?;
-                return self.place(app, b, true);
+                return self.activate(app, &label, b);
             }
-            // The blocker is set when the page view is created.
+            // Blocker, hidden elements and workspace are set when the page view is made.
             w.close().map_err(|e| e.to_string())?;
         }
-        if let Ok(mut a) = self.adblock.lock() {
-            *a = Some(adblock);
-        }
         let window = app.get_window("main").ok_or_else(|| crate::tr!("Kein Hauptfenster", "No main window"))?;
-        let data = app.path().app_data_dir().map_err(|e| e.to_string())?.join("web");
-        let (title, load, tab, nav_tab) = (app.clone(), app.clone(), app.clone(), app.clone());
+        let data = space_dir(app, &setup.space)?;
+        let (title, load, tab_ev, nav_tab) = (app.clone(), app.clone(), app.clone(), app.clone());
         let me = app.clone();
-        let mut builder = WebviewBuilder::new(LABEL, WebviewUrl::External(url))
+        let mut builder = WebviewBuilder::new(&label, WebviewUrl::External(url))
             .data_directory(data)
             // The address bar follows page loads (not navigations: a download is one, too).
             .on_navigation(move |u| {
-                // A link that wants a new window (see webtabs.js): a tab instead, the page stays.
+                // The page asks brausa for something (see webtabs.js, webhide.js); it stays.
                 if u.host_str() == Some(NEW_TAB_HOST) {
-                    // The page asked for full screen (see webtabs.js): brausa toggles its own.
-                    if u.query_pairs().any(|(k, _)| k == "fullscreen") {
+                    let q: HashMap<String, String> = u.query_pairs().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+                    if q.contains_key("fullscreen") {
                         let _ = nav_tab.emit("web-fullscreen", ());
                     }
-                    if let Some((_, target)) = u.query_pairs().find(|(k, _)| k == "u") {
-                        let _ = nav_tab.emit("web-newtab", target.to_string());
+                    if q.contains_key("tabs") {
+                        let _ = nav_tab.emit("web-tabs", ());
+                    }
+                    if let (Some(sel), Some(site)) = (q.get("hide"), q.get("site")) {
+                        let _ = nav_tab.emit("web-hide", Hide { site: site.clone(), selector: sel.clone() });
+                    }
+                    if let Some(target) = q.get("u") {
+                        let _ = nav_tab.emit("web-newtab", target.clone());
                     }
                     return false;
                 }
@@ -218,16 +278,16 @@ impl Web {
             // Links for a new window (target="_blank", window.open) open as a tab of the panel.
             .on_new_window(move |url, _| {
                 if allowed(&url) {
-                    let _ = tab.emit("web-newtab", url.to_string());
+                    let _ = tab_ev.emit("web-newtab", url.to_string());
                 }
                 tauri::webview::NewWindowResponse::Deny
             })
             .on_document_title_changed(move |_, t| {
-                let _ = title.emit("web-title", t);
+                let _ = title.emit("web-title", Title { tab, title: t });
             })
             .on_page_load(move |_, p| {
                 let loading = matches!(p.event(), PageLoadEvent::Started);
-                let _ = load.emit("web-nav", Nav { url: p.url().to_string(), loading });
+                let _ = load.emit("web-nav", Nav { tab, url: p.url().to_string(), loading });
             })
             .on_download(move |_, ev| {
                 match ev {
@@ -256,27 +316,91 @@ impl Web {
                 }
                 true
             });
-        builder = builder.initialization_script(DRAG).initialization_script(TABS);
-        if adblock {
-            builder = builder.initialization_script(ADBLOCK);
+        builder = builder.initialization_script(DRAG).initialization_script(TABS).initialization_script(&crate::shield::hide_script(&setup.hidden));
+        if setup.adblock {
+            builder = builder.initialization_script(&crate::shield::page_script());
         }
         // macOS keeps website data per identifier instead of per folder.
         #[cfg(target_os = "macos")]
         {
-            builder = builder.data_store_identifier(*b"brausa-web-panel");
+            builder = builder.data_store_identifier(space_id(&setup.space));
         }
         #[cfg(not(target_os = "macos"))]
         {
             builder = builder.incognito(false);
         }
-        window
+        let webview = window
             .add_child(builder, LogicalPosition::new(b.x, b.y), LogicalSize::new(b.w.max(1.0), b.h.max(1.0)))
             .map_err(|e| e.to_string())?;
+        if setup.adblock {
+            let filters = app.path().app_data_dir().map_err(|e| e.to_string())?.join("web-filters");
+            crate::shield::install(&webview, filters);
+        }
+        if let Ok(mut m) = self.made.lock() {
+            m.insert(label.clone(), setup);
+        }
+        self.activate(app, &label, b)
+    }
+
+    /// Webviews of the panel's tabs.
+    fn tab_views(app: &AppHandle) -> Vec<tauri::Webview> {
+        app.webviews().into_iter().filter(|(l, _)| l.starts_with(PREFIX)).map(|(_, w)| w).collect()
+    }
+
+    /// Puts tab `label` on screen and hides the other awake tabs.
+    fn activate(&self, app: &AppHandle, label: &str, b: Bounds) -> Result<(), String> {
+        if let Ok(mut a) = self.active.lock() {
+            *a = Some(label.to_string());
+        }
+        for w in Self::tab_views(app) {
+            if w.label() != label {
+                let _ = w.hide();
+            }
+        }
         self.place(app, b, true)
     }
 
+    /// Shows an awake tab; false when it sleeps (the caller loads its page again).
+    pub fn show(&self, app: &AppHandle, tab: u32, b: Bounds) -> Result<bool, String> {
+        let label = tab_label(tab);
+        if app.get_webview(&label).is_none() {
+            return Ok(false);
+        }
+        self.activate(app, &label, b).map(|_| true)
+    }
+
+    /// Lets a tab sleep: its webview goes, and with it the memory its page used.
+    pub fn sleep(&self, app: &AppHandle, tab: u32) -> Result<(), String> {
+        let label = tab_label(tab);
+        if let Ok(mut m) = self.made.lock() {
+            m.remove(&label);
+        }
+        if let Ok(mut a) = self.active.lock() {
+            if a.as_deref() == Some(label.as_str()) {
+                *a = None;
+            }
+        }
+        if let Some(w) = app.get_webview(&label) {
+            w.close().map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    }
+
+    /// The tab on screen.
+    fn current(&self, app: &AppHandle) -> Option<tauri::Webview> {
+        let label = self.active.lock().ok()?.clone()?;
+        app.get_webview(&label)
+    }
+
+    /// A webview of the first workspace (its logins are brausa's, e.g. for MultiWikiServer).
+    pub fn first_space_view(&self, app: &AppHandle) -> Option<tauri::Webview> {
+        let made = self.made.lock().ok()?;
+        let first = |w: &tauri::Webview| made.get(w.label()).is_some_and(|s| s.space.is_empty());
+        self.current(app).filter(first).or_else(|| Self::tab_views(app).into_iter().find(first))
+    }
+
     pub fn place(&self, app: &AppHandle, b: Bounds, visible: bool) -> Result<(), String> {
-        let Some(w) = app.get_webview(LABEL) else { return Ok(()) };
+        let Some(w) = self.current(app) else { return Ok(()) };
         #[cfg(target_os = "linux")]
         gtk_layer::place(&w, b.x.round() as i32, b.y.round() as i32, b.w.round() as i32, b.h.round() as i32);
         #[cfg(not(target_os = "linux"))]
@@ -287,16 +411,29 @@ impl Web {
         if visible { w.show() } else { w.hide() }.map_err(|e| e.to_string())
     }
 
+    /// Closes every tab's webview (the panel is closed).
     pub fn close(&self, app: &AppHandle) -> Result<(), String> {
-        if let Some(w) = app.get_webview(LABEL) {
+        for w in Self::tab_views(app) {
             w.close().map_err(|e| e.to_string())?;
+        }
+        if let Ok(mut m) = self.made.lock() {
+            m.clear();
+        }
+        if let Ok(mut a) = self.active.lock() {
+            *a = None;
         }
         Ok(())
     }
 
+    /// Shows the element picker in the page (see webhide.js); `hint` is the text in its bar.
+    pub fn pick(&self, app: &AppHandle, hint: &str) -> Result<(), String> {
+        let h = serde_json::to_string(hint).map_err(|e| e.to_string())?;
+        self.eval(app, &format!("window.__brausaPick && window.__brausaPick({h})")).map(|_| ())
+    }
+
     /// Runs `js` in the page and returns its JSON-encoded result.
     pub fn eval(&self, app: &AppHandle, js: &str) -> Result<String, String> {
-        let w = app.get_webview(LABEL).ok_or_else(|| crate::tr!("Das Web-Fenster ist nicht offen", "The web panel is not open"))?;
+        let w = self.current(app).ok_or_else(|| crate::tr!("Das Web-Fenster ist nicht offen", "The web panel is not open"))?;
         let (tx, rx) = mpsc::channel();
         w.eval_with_callback(js, move |r| {
             let _ = tx.send(r);

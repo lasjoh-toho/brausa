@@ -80,6 +80,12 @@
   }
 
   const over = (a: Alias) => drag.active && drag.hit?.kind === 'appalias' && drag.hit.path === a.path;
+
+  /** Start a program: the launcher closes completely (strip and spread). */
+  function start(a: Alias) {
+    void apps.launch(info(a));
+    launcher.toggle(false);
+  }
 </script>
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && !naming && !editing && (launcher.spread = null)} />
@@ -152,10 +158,10 @@
               e,
               () => [entryOf(a)],
               'launcher',
-              (ev) => !(ev.target as HTMLElement).closest('.rm, .cats') && apps.launch(info(a)),
+              (ev) => !(ev.target as HTMLElement).closest('.rm, .cats') && start(a),
               { data: { alias: { path: a.path, name: a.name }, fromTab: own?.id }, accepts: ['apptab', 'appalias', 'appcat'], title: a.name }
             )}
-          onkeydown={(e) => e.key === 'Enter' && apps.launch(info(a))}
+          onkeydown={(e) => e.key === 'Enter' && start(a)}
         >
           <AppIcon path={a.path} name={a.name} size={64} cat={cat ?? undefined} />
           <div class="label">{a.name}</div>

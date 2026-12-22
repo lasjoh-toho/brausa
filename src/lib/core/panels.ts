@@ -4,8 +4,8 @@
  * then one more panel fits beside it.
  */
 
-/** side: the second file pane · web: browser / reader · files, notes, stories: the project board's panels. */
-export type PanelId = 'side' | 'web' | 'files' | 'notes' | 'stories';
+/** side: the second file pane · web: browser / reader · files, notes, stories: the project board's panels · zones: drop zones and tags on the right. */
+export type PanelId = 'side' | 'web' | 'files' | 'notes' | 'stories' | 'zones';
 
 export interface Instead {
   id: PanelId;

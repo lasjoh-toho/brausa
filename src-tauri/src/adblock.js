@@ -3,18 +3,12 @@
 // it stops scripts, frames and images of common ad and tracking networks
 // that pages insert later, and hides the usual ad containers.
 (() => {
-  const HOSTS = [
-    'doubleclick.net', 'googlesyndication.com', 'googleadservices.com', 'google-analytics.com',
-    'googletagmanager.com', 'googletagservices.com', 'adservice.google.com', 'adnxs.com', 'adsrvr.org',
-    'amazon-adsystem.com', 'criteo.com', 'criteo.net', 'taboola.com', 'outbrain.com', 'pubmatic.com',
-    'rubiconproject.com', 'openx.net', 'casalemedia.com', 'scorecardresearch.com', 'quantserve.com',
-    'moatads.com', 'adform.net', 'smartadserver.com', 'yieldlab.net', 'teads.tv', 'media.net',
-    'facebook.net', 'connect.facebook.net', 'hotjar.com', 'adition.com', 'ioam.de', 'xplosion.de',
-    'adsafeprotected.com', 'serving-sys.com', 'zemanta.com', 'sharethrough.com', 'bidswitch.net'
-  ];
+  // Filled in by shield.rs (the same list the request layer uses).
+  const HOSTS = __HOSTS__;
   const bad = (url) => {
     try {
       const h = new URL(url, location.href).hostname;
+      if (HOSTS.some((d) => location.hostname === d || location.hostname.endsWith('.' + d))) return false;
       return HOSTS.some((d) => h === d || h.endsWith('.' + d));
     } catch {
       return false;
@@ -29,11 +23,7 @@
       return orig.call(this, n, ...rest);
     };
   }
-  const css = [
-    '[id^="google_ads"]', '[id^="div-gpt-ad"]', 'ins.adsbygoogle', '.adsbygoogle', '[data-ad-slot]',
-    '[class*="ad-banner"]', '[class*="advert"]', '[id*="taboola"]', '[class*="taboola"]', '[class*="outbrain"]',
-    'iframe[src*="doubleclick"]', 'iframe[src*="googlesyndication"]', '.ad-container', '.ad-slot', '.sponsored-content'
-  ].join(',') + '{display:none!important}';
+  const css = __CSS__ + '{display:none!important}';
   const style = () => {
     if (document.getElementById('brausa-adblock')) return;
     const s = document.createElement('style');

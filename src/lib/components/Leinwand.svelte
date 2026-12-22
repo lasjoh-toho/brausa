@@ -313,6 +313,14 @@
     }
   }
 
+  /** Double click on a folder: it opens as a window on its branch (the centre stays);
+   *  only a double click on a window's title bar makes that folder the centre. */
+  function openInTree(e: Entry, win: string) {
+    if (hue.get(e.path) !== undefined) return;
+    wins = toggleWin(wins, e.path, win);
+    persist();
+  }
+
   function close(path: string) {
     wins = closeWin(wins, path);
     const { [path]: _, ...rest } = moved;
@@ -424,7 +432,7 @@
                   data-path={e.path}
                   data-drop={e.kind === 'dir' ? 'folder' : undefined}
                   onpointerdown={(ev) => drag.begin(ev, () => itemsFor(e), 'leinwand', (up) => clickRow(up, e, w.path))}
-                  ondblclick={() => (e.kind === 'dir' ? app.navigate(e.path) : app.open(e))}
+                  ondblclick={() => (e.kind === 'dir' ? openInTree(e, w.path) : app.open(e))}
                   oncontextmenu={(ev) => {
                     ev.preventDefault();
                     ev.stopPropagation();
@@ -466,7 +474,6 @@
     {/each}
   </div>
 
-  <p class="hint">{t('leinwand.hint', { key: copyKey })}</p>
 </section>
 
 <style>
@@ -790,13 +797,5 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .hint {
-    position: absolute;
-    left: 14px;
-    bottom: 8px;
-    margin: 0;
-    font-size: 11px;
-    color: var(--fg-faint);
-    pointer-events: none;
-  }
+
 </style>

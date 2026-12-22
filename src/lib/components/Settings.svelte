@@ -1,7 +1,9 @@
 <script lang="ts">
-  /** Small settings popover: interface language and updates. */
+  /** Small settings popover: interface language, hidden file formats and updates. */
   import { fade } from 'svelte/transition';
   import { i18n, LANGS, systemLang, t, type LangChoice } from '../i18n/index.svelte';
+  import { app } from '../state/app.svelte';
+  import { parseExtList } from '../core/views';
   import { updates } from '../state/updates.svelte';
   import Icon from './Icon.svelte';
   import { theme, THEMES, type ThemeChoice } from '../state/theme.svelte';
@@ -35,6 +37,21 @@
       <button class="sw {k}" class:on={theme.choice === k} title={t('settings.theme.' + k)} aria-label={t('settings.theme.' + k)} onclick={() => theme.set(k)}><i></i><i></i><i></i></button>
     {/each}
   </div>
+
+  <div class="sep"></div>
+  <div class="row head"><span>{t('settings.hiddenFormats')}</span></div>
+  <input
+    class="exts"
+    type="text"
+    spellcheck="false"
+    placeholder={t('settings.hiddenPlaceholder')}
+    title={t('settings.hiddenHint')}
+    value={app.hiddenExts.map((x) => '.' + x).join(', ')}
+    onchange={(e) => {
+      app.setHiddenExts(parseExtList(e.currentTarget.value));
+      e.currentTarget.value = app.hiddenExts.map((x) => '.' + x).join(', ');
+    }}
+  />
 
   <div class="sep"></div>
   <div class="row head">
@@ -104,6 +121,18 @@
     font: inherit;
     font-size: 12px;
   }
+  .exts {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 4px 6px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--fg);
+    font: inherit;
+    font-size: 12px;
+  }
+
   .check {
     display: flex;
     align-items: center;
