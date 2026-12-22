@@ -6,6 +6,11 @@
   import { updates } from '../state/updates.svelte';
   import Icon from './Icon.svelte';
   import { theme, THEMES, type ThemeChoice } from '../state/theme.svelte';
+  import { web } from '../state/web.svelte';
+
+  /** Minutes after which tabs not shown go to sleep (0: never). */
+  const sleepOptions = [0, 5, 10, 20, 30, 60];
+  const hiddenSites = $derived(Object.entries(web.hidden).filter(([, r]) => r.length).sort(([a], [b]) => a.localeCompare(b)));
 
   let { onclose }: { onclose: () => void } = $props();
   const sys = LANGS.find((l) => l.key === systemLang())?.label ?? 'English';
@@ -50,6 +55,30 @@
       e.currentTarget.value = app.hiddenExts.map((x) => '.' + x).join(', ');
     }}
   />
+
+  <div class="sep"></div>
+  <!-- The web side (ideas from the Search browser). -->
+  <div class="row head"><span>{t('settings.web')}</span></div>
+  <label class="check">
+    <input type="checkbox" checked={web.adblock} onchange={(e) => web.setAdblock(e.currentTarget.checked)} />
+    {t('webpane.adblock')}
+  </label>
+  <label class="row">
+    <span>{t('webpane.sleepAfter')}</span>
+    <select value={web.sleepMinutes} onchange={(e) => web.setSleepMinutes(Number(e.currentTarget.value))}>
+      {#each sleepOptions as m (m)}<option value={m}>{m ? t('webpane.minutes', { n: m }) : t('webpane.never')}</option>{/each}
+    </select>
+  </label>
+  <div class="row sub"><span>{t('settings.hiddenOnSites')}</span></div>
+  {#each hiddenSites as [site, rules] (site)}
+    <div class="site">
+      <span class="host" title={rules.join('\n')}>{site}</span>
+      <span class="ver">{rules.length}</span>
+      <button title={t('settings.showAgain')} aria-label={t('settings.showAgain')} onclick={() => web.showHiddenOn(site)}><Icon name="x" size={11} /></button>
+    </div>
+  {:else}
+    <p class="none">{t('settings.nothingHidden')}</p>
+  {/each}
 
   <div class="sep"></div>
   <div class="row head">
@@ -123,6 +152,42 @@
     gap: 6px;
     font-size: 12px;
     color: var(--fg-muted);
+  }
+  .row.sub {
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--fg-muted);
+  }
+  .site {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 0 2px 2px;
+    font-size: 12px;
+  }
+  .host {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .site button {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
+    color: var(--fg-faint);
+  }
+  .site button:hover {
+    background: var(--bg-sunken);
+    color: var(--fg);
+  }
+  .none {
+    margin: 2px 0 0 2px;
+    font-size: 12px;
+    color: var(--fg-faint);
   }
   .ver {
     font-size: 11px;

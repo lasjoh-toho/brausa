@@ -279,10 +279,16 @@ class WebState {
 
   /** Everything hidden on the site shown comes back (the page loads again). */
   showHidden() {
-    const site = siteOf(this.url);
+    this.showHiddenOn(siteOf(this.url));
+  }
+
+  /** Everything hidden on `site` comes back (the page shown loads again if it is on that site). */
+  showHiddenOn(site: string) {
+    if (!site) return;
     this.hidden = clearHidden(this.hidden, site);
     store.set('webHidden', $state.snapshot(this.hidden));
-    if (this.url) void this.show(this.url);
+    const here = siteOf(this.url);
+    if (this.url && (here === site || here.endsWith('.' + site))) void this.show(this.url);
   }
 
   /** The panel fills the window and the window the screen (Esc or the button ends it). */
