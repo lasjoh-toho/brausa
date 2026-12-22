@@ -83,7 +83,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
+          # Intel runner: GitHub's Apple-silicon runners often get no machine (Dec. 2026); the universal build works here too.
+          - os: macos-15-intel
             args: --target universal-apple-darwin
           - os: windows-latest
             args: ''
@@ -104,7 +105,7 @@ jobs:
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          targets: ${{ startsWith(matrix.os, 'macos') && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - if: matrix.os == 'ubuntu-22.04'
         run: |
           sudo apt-get update
@@ -121,7 +122,7 @@ jobs:
           fi
       # Tauri's DMG has no room for extra files, so rebuild it with the app, the
       # Applications link and the read-me (how to allow the unsigned app, disclaimer).
-      - if: matrix.os == 'macos-latest'
+      - if: startsWith(matrix.os, 'macos')
         name: DMG mit LIESMICH
         run: |
           b=src-tauri/target/universal-apple-darwin/release/bundle
