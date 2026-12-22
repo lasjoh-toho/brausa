@@ -1039,6 +1039,8 @@ impl Store {
         let mut out = BTreeMap::new();
         let mut bags_of: BTreeMap<String, Vec<String>> = BTreeMap::new();
         let mut names = Self::layer_names(r);
+        // A map that is gone adds nothing (`sync` warns about it).
+        names.retain(|b| !self.missing_map(b));
         // Plugins chosen for this wiki: the bundled and the own ones at the bottom, only those.
         if r.plugin_set.is_some() {
             names.retain(|b| b != PLUGINS && b != OWN_PLUGINS);
@@ -2079,6 +2081,19 @@ impl Store {
         let wiki = read_wiki(&r.target)?;
         let first = state.wiki.is_empty() && state.pushed.is_empty();
 
+        // Maps whose file is gone (map deleted, project folder moved or renamed) are left out of this
+        // sync instead of failing it; their cards stay in the wiki untouched until the map is back.
+        let missing: Vec<String> = r.bags.iter().filter(|b| self.missing_map(b)).cloned().collect();
+        for b in &missing {
+            let (root, id) = b[MAP_BAG.len()..].split_once('|').unwrap_or(("", ""));
+            rep.warnings.push(crate::tr!(
+                format!("Map „{id}“ nicht gefunden in „{root}“ (gelöscht oder Projektordner verschoben?) – ihre Karten bleiben im Wiki unverändert. In den Wiki-Einstellungen den Bag entfernen, wenn es die Map nicht mehr gibt."),
+                format!("Map “{id}” not found in “{root}” (deleted, or project folder moved?) – its cards stay in the wiki unchanged. Remove the bag in the wiki settings if the map is gone.")
+            ));
+        }
+        let full = r.clone();
+        r.bags.retain(|b| !missing.contains(b));
+
         if r.target.kind == "file" {
             if let (Some(before), Some(now)) = (state.file_mtime, mtime(target)) {
                 if now != before && !first {
@@ -2105,6 +2120,9 @@ impl Store {
                 }
                 // Cards go back into their map (by id, so a rename in the wiki renames the card).
                 if let (Some(map_id), Some(_)) = (f.get("brausa-map"), f.get("brausa-id")) {
+                    if missing.iter().any(|b| b.ends_with(&format!("|{map_id}"))) {
+                        continue;
+                    }
                     if let Some(bag) = r.bags.iter().find(|b| b.starts_with(MAP_BAG) && b.ends_with(&format!("|{map_id}"))) {
                         map_edits.entry(bag.clone()).or_default().push(f.clone());
                         continue;
@@ -2167,20 +2185,32 @@ impl Store {
 
         // 2. Bags and maps → wiki.
         let merged = self.merged(&r)?;
-        let stale: Vec<String> = state.pushed.keys().filter(|t| !merged.contains_key(*t)).cloned().collect();
+        let kept = |t: &String| state.pushed.get(t).map(|(b, _)| missing.contains(b)).unwrap_or(false);
+        let stale: Vec<String> = state.pushed.keys().filter(|t| !merged.contains_key(*t) && !kept(t)).cloned().collect();
         rep.pushed = write_wiki(&r.target, &wiki, &merged, &stale)?;
 
-        // 3. Remember what the wiki looks like now.
+        // 3. Remember what the wiki looks like now (and what a missing map had pushed, for when it is back).
         let after = read_wiki(&r.target)?;
+        let mut pushed: BTreeMap<String, (String, String)> =
+            state.pushed.iter().filter(|(t, _)| !merged.contains_key(*t) && kept(t)).map(|(t, v)| (t.clone(), v.clone())).collect();
+        pushed.extend(merged.iter().map(|(t, (f, b))| (t.clone(), (b.clone(), hash(f)))));
         let new_state = SyncState {
-            pushed: merged.iter().map(|(t, (f, b))| (t.clone(), (b.clone(), hash(f)))).collect(),
+            pushed,
             wiki: after.iter().filter(|(_, (f, _))| !ignored(f)).map(|(t, (f, _))| (t.clone(), hash(f))).collect(),
             file_mtime: if r.target.kind == "file" { mtime(target) } else { None },
         };
         fs::write(self.state_file(name), serde_json::to_vec(&new_state)?)?;
+        // Saved with all its bags: a missing map stays part of the wiki.
+        let mut r = Recipe { bags: full.bags, ..r };
         r.last_sync = Some(chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true));
         self.put_recipe(r)?;
         Ok(rep)
+    }
+
+    /// A map bag whose map file does not exist (any more).
+    fn missing_map(&self, bag: &str) -> bool {
+        let Some((root, id)) = bag.strip_prefix(MAP_BAG).and_then(|s| s.split_once('|')) else { return false };
+        maps::file(Path::new(root), id).map(|p| !p.exists()).unwrap_or(false)
     }
 }
 
@@ -3032,6 +3062,32 @@ mod tests {
                 save_mode: None,
             })
             .unwrap()
+    }
+
+    #[test]
+    fn a_missing_map_does_not_stop_the_sync() {
+        let (t, store, proj) = setup();
+        let wa = t.path().join("wiki-a");
+        store.put_recipe(recipe(&store, "a", &proj, Target { kind: "folder".into(), path: wa.display().to_string() })).unwrap();
+        store.sync("a").unwrap();
+        assert!(read_tiddler_dir(&wa.join("tiddlers")).contains_key("Idee"));
+
+        // The map file is gone (project folder renamed): the sync still runs, the cards stay.
+        let map = maps::file(&proj, "m_1").unwrap();
+        let away = t.path().join("m_1.json");
+        fs::rename(&map, &away).unwrap();
+        fs::write(wa.join("tiddlers/Neu.tid"), "title: Neu\n\nhallo").unwrap();
+        let rep = store.sync("a").unwrap();
+        assert_eq!(rep.warnings.len(), 1, "{:?}", rep.warnings);
+        assert!(store.bag_tiddlers("wiki-a").unwrap().contains_key("Neu"));
+        assert!(read_tiddler_dir(&wa.join("tiddlers")).contains_key("Idee"), "the map's cards are kept");
+        assert!(store.recipes()[0].bags.iter().any(|b| b.starts_with(MAP_BAG)), "the map stays in the wiki");
+
+        // Back again, it syncs as before.
+        fs::rename(&away, &map).unwrap();
+        let rep = store.sync("a").unwrap();
+        assert!(rep.warnings.is_empty(), "{:?}", rep.warnings);
+        assert!(read_tiddler_dir(&wa.join("tiddlers")).contains_key("Idee"));
     }
 
     #[test]

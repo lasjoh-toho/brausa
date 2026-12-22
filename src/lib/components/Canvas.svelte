@@ -5,7 +5,6 @@
   import { tagColor } from '../core/tags';
   import { UNTAGGED, within } from '../core/views';
   import { Shown } from './more.svelte';
-  import { WALK_LIMIT } from '../backend/types';
   import { isToggleKey } from '../platform';
   import { extras, waste } from '../core/dupes';
   import { formatSize } from '../core/format';
@@ -99,16 +98,6 @@
   aria-multiselectable="true"
   tabindex="-1"
 >
-  {#if app.stuck}
-    {@const s = app.stuck}
-    <div class="dupebar stuckbar">
-      <Icon name="warn" size={15} />
-      <span>{t('files.stuck', { place: app.stuckPlace(s) })}</span>
-      <span class="grow"></span>
-      <button class="btn primary" onclick={() => app.resumeStuck()}>{t('files.stuckResume', { place: app.stuckPlace(s) })}</button>
-      <button class="btn" onclick={() => (app.stuck = null)}>{t('common.close')}</button>
-    </div>
-  {/if}
   {#if app.findText && !app.dupes && (app.everywhere || app.finding || app.foundMore || app.contentWords)}
     <p class="truncated">
       <Icon name="search" size={13} />
@@ -118,9 +107,6 @@
       {#if app.everywhere}<button class="btn" onclick={() => (app.everywhere = null)}>{t('files.searchHere', { folder: basename(app.cwd) || app.cwd })}</button>{/if}
       {#if app.contentWords}<button class="btn" onclick={() => app.setContentSearch(false)}>{t('files.searchNames')}</button>{/if}
     </p>
-  {/if}
-  {#if app.truncated && !app.dupes}
-    <p class="truncated"><Icon name="warn" size={13} />{t('files.truncated', { n: WALK_LIMIT.toLocaleString(loc()) })}</p>
   {/if}
   {#if app.dupes}
     <div class="dupebar">

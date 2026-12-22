@@ -109,9 +109,16 @@ class WebState {
     this.activeTab = tab.id;
   }
 
+  /** The panel fills the window and the window the screen (Esc or the button ends it). */
   toggleFullscreen(on = !this.fullscreen) {
+    const was = this.fullscreen;
     this.fullscreen = on;
     if (on) this.toggle(true);
+    if (on !== was && !app.presenting) {
+      void import('@tauri-apps/api/window')
+        .then((w) => w.getCurrentWindow().setFullscreen(on))
+        .catch(() => {});
+    }
   }
 
   private async listen() {
@@ -139,6 +146,7 @@ class WebState {
     }
     else if (e.kind === 'download') void this.downloaded(e.path, e.success);
     else if (e.kind === 'newtab') this.newTab(e.url);
+    else if (e.kind === 'fullscreen') this.toggleFullscreen();
     else if (e.kind === 'saved') {
       if (e.error) app.toast(t('web.wikiSaveFailed', { error: e.error }), true);
       else {

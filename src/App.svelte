@@ -34,6 +34,7 @@
   import WikiSettings from './lib/components/WikiSettings.svelte';
   import WebSync from './lib/components/WebSync.svelte';
   import CollectDialog from './lib/components/CollectDialog.svelte';
+  import SubfolderNotice from './lib/components/SubfolderNotice.svelte';
   import SizeSelect from './lib/components/SizeSelect.svelte';
   import { wikis } from './lib/state/wikis.svelte';
   import { board } from './lib/state/board.svelte';
@@ -166,6 +167,7 @@
       data-instead={instead?.id}
     >
       {#if app.view === 'board'}<ProjectBoard instead={instead && instead.id !== 'web' && instead.id !== 'side' ? instead : null} />{:else if app.view === 'leinwand' && !app.dupes}<Leinwand />{:else}<Canvas />{/if}
+      {#if (app.stuck || app.truncNotice) && app.view !== 'board' && !(app.view === 'leinwand' && !app.dupes)}<SubfolderNotice />{/if}
       {#if launcher.open && launcher.spread && !app.presenting}<Launcher stack={launcher.spread} />{/if}
       {#if app.pane && app.view !== 'board'}<SidePane />{/if}
       {#if web.open}<WebPane />{/if}
