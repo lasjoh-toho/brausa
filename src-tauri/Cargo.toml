@@ -1,6 +1,6 @@
 [package]
 name = "brausa"
-version = "0.28.3"
+version = "0.30.0"
 description = "Plattformunabhängiger visueller Datei-Browser"
 edition = "2021"
 license = "MIT"
@@ -46,10 +46,20 @@ tempfile = "3"
 # macOS: the window's fade and the screen's notch (see tray.rs).
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
+# The web panel's content blocker (see shield.rs).
+block2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSString"] }
 
 # Linux: the web panel's webview is laid over brausa in a GtkOverlay (see web.rs).
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
+# The web panel's content blocker (see shield.rs); the same version as wry's.
+webkit2gtk = { version = "=2.0.2", features = ["v2_24"] }
+
+# Windows: the web panel's content blocker answers requests itself (see shield.rs).
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows-core = "0.62"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-drag = "2"

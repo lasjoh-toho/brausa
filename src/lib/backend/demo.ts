@@ -702,6 +702,11 @@ export class DemoBackend implements Backend {
   async webOpen() {
     this.noWeb();
   }
+  async webShow() {
+    return false;
+  }
+  async webSleep() {}
+  async webPick() {}
   async webCollectImages(): Promise<number> {
     return 0;
   }

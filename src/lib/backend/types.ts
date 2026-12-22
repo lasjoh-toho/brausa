@@ -45,9 +45,20 @@ export interface WebBounds {
   h: number;
 }
 
+/** What a tab's webview is made with (see web.rs). */
+export interface WebSetup {
+  adblock: boolean;
+  hidden: Record<string, string[]>;
+  space: string;
+}
+
 export type WebEvent =
-  | { kind: 'nav'; url: string; loading: boolean }
-  | { kind: 'title'; title: string }
+  | { kind: 'nav'; tab: number; url: string; loading: boolean }
+  | { kind: 'title'; tab: number; title: string }
+  /** The user hid an element on a site (see webhide.js). */
+  | { kind: 'hide'; site: string; selector: string }
+  /** ⌘K in the page: the tab list. */
+  | { kind: 'tabs' }
   | { kind: 'download'; url: string; path: string | null; success: boolean }
   /** A page saved itself (a TiddlyWiki); `wiki`: the folder wiki it showed. */
   | { kind: 'saved'; path: string; wiki: string | null; error: string | null }
@@ -344,7 +355,14 @@ export interface Backend {
    * Web panel: a separate webview over the area `b` (CSS px of the window),
    * with its own cookies and no access to brausa. Desktop app only.
    */
-  webOpen(url: string, b: WebBounds, adblock: boolean): Promise<void>;
+  /** Opens (or navigates) tab `tab` of the web panel and shows it. */
+  webOpen(tab: number, url: string, b: WebBounds, setup: WebSetup): Promise<void>;
+  /** Shows an awake tab; false when it sleeps (then open it again). */
+  webShow(tab: number, b: WebBounds): Promise<boolean>;
+  /** Lets a tab sleep (or closes it): its page leaves memory. */
+  webSleep(tab: number): Promise<void>;
+  /** The element picker in the page: a click hides an element on that site for good. */
+  webPick(hint: string): Promise<void>;
   /** Save the pictures of the shown page into `dir` (each only once); returns how many. */
   webCollectImages(dir: string, min: number, exts: string[]): Promise<number>;
   /** Scroll position of the page and whether text is marked in it. */

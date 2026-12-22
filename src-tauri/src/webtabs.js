@@ -40,6 +40,18 @@
       document[k] = screen;
     } catch (_) {}
   }
+  // ⌘K / Ctrl+K: the tab list with its search (the page has the keyboard, so brausa is asked).
+  addEventListener(
+    'keydown',
+    (e) => {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        e.stopPropagation();
+        location.href = 'http://brausa-newtab.invalid/?tabs=1';
+      }
+    },
+    true
+  );
   const orig = window.open;
   window.open = function (url, name, features) {
     if (url && ask(String(url))) return null;

@@ -17,6 +17,13 @@
   import { board } from '../state/board.svelte';
   import { t } from '../i18n/index.svelte';
   import { leinwandRecent } from '../state/leinwand-recent.svelte';
+
+  /** Web or Machine: shows that side of the sidebar (opening it); clicking the side shown closes it. */
+  function side(which: 'web' | 'machine') {
+    if (app.sidebarOpen && web.side === which) return app.toggleSidebar();
+    web.setSide(which);
+    if (!app.sidebarOpen) app.toggleSidebar();
+  }
   import RecentLeinwand from './RecentLeinwand.svelte';
 
   let { accent = null }: { accent?: { color: string; light: boolean } | null } = $props();
@@ -132,7 +139,11 @@
   <!-- Above the sidebar: the menu button, the name and the settings. -->
   <div class="brand" class:wide={app.sidebarOpen} data-tauri-drag-region>
     <button class="gear" onclick={() => app.toggleSidebar()} title={app.sidebarOpen ? t('sidebar.hide') : t('toolbar.showSidebar')} aria-label={app.sidebarOpen ? t('sidebar.hide') : t('toolbar.showSidebar')}><Icon name="menu" size={15} /></button>
-    <span class="name" data-tauri-drag-region>brausa</span>
+    <!-- The sidebar's two sides share one place: the web (tabs, workspaces) and the machine (places, folders). -->
+    <span class="sides" role="tablist" title={t('webpane.side.title')}>
+      <button role="tab" class:on={app.sidebarOpen && web.side === 'web'} aria-selected={web.side === 'web'} onclick={() => side('web')}>{t('webpane.side.web')}</button>
+      <button role="tab" class:on={app.sidebarOpen && web.side === 'machine'} aria-selected={web.side === 'machine'} onclick={() => side('machine')}>{t('webpane.side.machine')}</button>
+    </span>
     {#if app.backend.name === 'demo'}<span class="demo" title={t('sidebar.demoHint')}>Demo</span>{/if}
     <span class="grow" data-tauri-drag-region></span>
     <button class="gear" class:dot={!!updates.available} title={t('settings.title')} aria-label={t('settings.title')} onclick={() => (app.settingsOpen = !app.settingsOpen)}>
@@ -582,8 +593,25 @@
     background: transparent;
     border-color: transparent;
   }
-  .brand .name {
+  .sides {
+    display: inline-flex;
+    gap: 1px;
     margin-left: 4px;
+    padding: 2px;
+    border-radius: 8px;
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .sides button {
+    padding: 2px 9px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--fg-faint);
+  }
+  .sides button.on {
+    background: var(--bg-elev);
+    color: var(--fg);
+    box-shadow: 0 0 0 1px var(--line);
   }
   .gear {
     position: relative;

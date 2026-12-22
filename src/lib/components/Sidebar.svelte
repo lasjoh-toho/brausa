@@ -14,6 +14,8 @@
   import AppGlyph from './AppGlyph.svelte';
   import { placeHue, placeKind } from '../core/placekind';
   import { launcher } from '../state/launcher.svelte';
+  import { web } from '../state/web.svelte';
+  import WebTabs from './WebTabs.svelte';
   import { t, tn, loc } from '../i18n/index.svelte';
 
   const homeEntry = $derived<Entry>({
@@ -116,6 +118,9 @@
 </script>
 
 <aside class="sidebar" onclickcapture={closeLauncher}>
+  {#if web.side === 'web'}
+    <WebTabs />
+  {:else}
 
   <div class="grp" style:--g="212">
   <div class="section with-action places-head" class:hit={drag.active && drag.hit?.kind === 'places'} data-drop="places">
@@ -430,6 +435,7 @@
         </button>
       {/each}
     </div>
+  {/if}
   {/if}
 </aside>
 

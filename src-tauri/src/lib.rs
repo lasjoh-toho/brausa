@@ -13,6 +13,7 @@ mod tw;
 mod media;
 mod meta;
 mod projects;
+mod shield;
 mod web;
 mod sizes;
 #[cfg(desktop)]
@@ -448,8 +449,27 @@ async fn project_entries(state: State<'_, Index>, projs: State<'_, Projs>, id: S
 }
 
 #[tauri::command]
-async fn web_open(app: AppHandle, web: State<'_, web::Web>, url: String, bounds: web::Bounds, adblock: bool) -> CmdResult<()> {
-    web.open(&app, &url, bounds, adblock)
+async fn web_open(app: AppHandle, web: State<'_, web::Web>, tab: u32, url: String, bounds: web::Bounds, setup: web::Setup) -> CmdResult<()> {
+    web.open(&app, tab, &url, bounds, setup)
+}
+
+/// Shows an awake tab of the web panel; false when it sleeps.
+#[tauri::command]
+async fn web_show(app: AppHandle, web: State<'_, web::Web>, tab: u32, bounds: web::Bounds) -> CmdResult<bool> {
+    web.show(&app, tab, bounds)
+}
+
+/// Lets a tab of the web panel sleep (or closes it): its page leaves memory.
+#[tauri::command]
+async fn web_sleep(app: AppHandle, web: State<'_, web::Web>, tab: u32) -> CmdResult<()> {
+    web.sleep(&app, tab)
+}
+
+/// The element picker in the page: a click hides an element on that site for good.
+#[tauri::command]
+async fn web_pick(app: AppHandle, hint: String) -> CmdResult<()> {
+    let a = app.clone();
+    tauri::async_runtime::spawn_blocking(move || a.state::<web::Web>().pick(&a, &hint)).await.map_err(err)?
 }
 
 /// Saves the pictures of the page shown in the web panel into `dir` (each only once).
@@ -576,7 +596,7 @@ fn web_cookie(a: &AppHandle, name: &str) -> CmdResult<Option<String>> {
     let url = a.state::<Wikis>().0.lock().map_err(err)?.web_url(name);
     Ok(url
         .and_then(|u| tauri::Url::parse(&u).ok())
-        .and_then(|u| a.get_webview(web::LABEL)?.cookies_for_url(u).ok())
+        .and_then(|u| a.state::<web::Web>().first_space_view(a)?.cookies_for_url(u).ok())
         .map(|cs| cs.iter().map(|c| format!("{}={}", c.name(), c.value())).collect::<Vec<_>>().join("; "))
         .filter(|c| !c.is_empty()))
 }
@@ -1215,6 +1235,9 @@ pub fn run() {
             save_smart_folders,
             compress,
             web_open,
+            web_show,
+            web_sleep,
+            web_pick,
             web_place,
             web_close,
             web_go,
