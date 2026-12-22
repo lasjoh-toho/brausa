@@ -229,7 +229,7 @@
         role="tab"
         aria-selected={app.view === v.id}
       >
-        <Icon name={v.icon} size={15} />
+        <Icon name={v.icon} size={18} />
       </button>
     {/each}
   </div>
@@ -244,10 +244,10 @@
   {#if app.view !== 'board' && app.view !== 'start'}
     <div class="seg mode" role="radiogroup" aria-label={t('toolbar.mode')}>
       <button class="btn" class:on={!app.recursive} role="radio" aria-checked={!app.recursive} onclick={() => app.recursive && app.setRecursive(false)} title={t('toolbar.modeFolderHint')}>
-        <Icon name="folder" size={14} /><span class="lbl">{t('toolbar.modeFolder')}</span>
+        <Icon name="folder" size={17} /><span class="lbl">{t('toolbar.modeFolder')}</span>
       </button>
       <button class="btn" class:on={app.recursive} role="radio" aria-checked={app.recursive} onclick={() => !app.recursive && app.setRecursive(true)} title={t('toolbar.streamHint')}>
-        <Icon name="stream" size={14} /><span class="lbl">{t('toolbar.modeFlat')}</span>
+        <Icon name="stream" size={17} /><span class="lbl">{t('toolbar.modeFlat')}</span>
       </button>
     </div>
     <label class="btn types" class:on={!!app.typeFilter || (app.showSystem && app.systemAllowed) || app.contentSearch || app.noDupes} title={t('toolbar.typeHint')}>
