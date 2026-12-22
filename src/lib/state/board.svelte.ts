@@ -104,10 +104,25 @@ class BoardState {
     }
   }
 
-  async load(id: string) {
+  async load(id: string): Promise<void> {
     if (!this.root) return;
     await this.flush();
-    const m = normalizeMap(await app.backend.loadMap(this.root, id));
+    const root = this.root;
+    let raw;
+    try {
+      raw = await app.backend.loadMap(root, id);
+    } catch (e) {
+      // The map's file is gone (deleted, or the project folder moved): forget it and show
+      // what is there instead of a red error.
+      this.maps = await app.backend.listMaps(root).catch(() => this.maps.filter((m) => m.id !== id));
+      if (this.maps.some((m) => m.id === id)) return app.toast(String(e), true);
+      store.set('map:' + root, '');
+      app.toast(t('board.mapGone'));
+      const next = this.maps[0]?.id;
+      if (next) return this.load(next);
+      return void (await this.create(t('board.defaultTitle')));
+    }
+    const m = normalizeMap(raw);
     this.reset();
     this.map = m;
     store.set('map:' + this.root, id);

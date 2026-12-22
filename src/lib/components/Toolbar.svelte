@@ -141,8 +141,8 @@
     <button class="gear" onclick={() => app.toggleSidebar()} title={app.sidebarOpen ? t('sidebar.hide') : t('toolbar.showSidebar')} aria-label={app.sidebarOpen ? t('sidebar.hide') : t('toolbar.showSidebar')}><Icon name="menu" size={15} /></button>
     <!-- The sidebar's two sides share one place: the web (tabs, workspaces) and the machine (places, folders). -->
     <span class="sides" role="tablist" title={t('webpane.side.title')}>
-      <button role="tab" class:on={app.sidebarOpen && web.side === 'web'} aria-selected={web.side === 'web'} onclick={() => side('web')}>{t('webpane.side.web')}</button>
       <button role="tab" class:on={app.sidebarOpen && web.side === 'machine'} aria-selected={web.side === 'machine'} onclick={() => side('machine')}>{t('webpane.side.machine')}</button>
+      <button role="tab" class:on={app.sidebarOpen && web.side === 'web'} aria-selected={web.side === 'web'} onclick={() => side('web')}>{t('webpane.side.web')}</button>
     </span>
     {#if app.backend.name === 'demo'}<span class="demo" title={t('sidebar.demoHint')}>Demo</span>{/if}
     <span class="grow" data-tauri-drag-region></span>
