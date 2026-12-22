@@ -18,6 +18,7 @@ mod web;
 mod sizes;
 mod pdfrepair;
 #[cfg(desktop)]
+mod screen;
 mod tray;
 
 use fsops::{Entry, Mode, TransferResult};
@@ -1138,7 +1139,9 @@ pub fn run() {
             let window = tauri::window::WindowBuilder::new(app, "main")
                 .title("brausa")
                 .inner_size(1360.0, 860.0)
-                .min_inner_size(800.0, 500.0);
+                .min_inner_size(800.0, 500.0)
+                // Shown once it stands on the screen with the mouse pointer (see screen.rs).
+                .visible(false);
             #[cfg(target_os = "macos")]
             let window = window.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
             let window = window.build()?;
@@ -1150,6 +1153,8 @@ pub fn run() {
             )?;
             #[cfg(target_os = "linux")]
             web::prepare_window(&window)?;
+            screen::to_pointer_screen(&window);
+            window.show()?;
             // The icon in the menu bar / tray: opens brausa over the screen and puts it away.
             #[cfg(desktop)]
             if let Err(e) = tray::setup(app) {
@@ -1289,6 +1294,18 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while running brausa")
         .run(|_app, _ev| {
+            // A click on the Dock icon while brausa runs: brausa comes to the screen of that Dock.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = _ev {
+                if !tray::covering() {
+                    if let Some(w) = _app.get_window("main") {
+                        screen::to_pointer_screen(&w);
+                        let _ = w.unminimize();
+                        let _ = w.show();
+                        let _ = w.set_focus();
+                    }
+                }
+            }
             // Files dropped on the Dock icon (or opened with brausa from Finder): into the Ablage.
             #[cfg(any(target_os = "macos", target_os = "ios"))]
             if let tauri::RunEvent::Opened { urls } = _ev {

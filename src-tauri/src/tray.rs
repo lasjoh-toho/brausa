@@ -59,6 +59,12 @@ fn show<R: Runtime>(app: &AppHandle<R>, cover: bool) {
         // Comes in softly, as windows did in Aqua (the page zooms in from the icon, see App.svelte).
         mac::set_alpha(&w, 0.0);
     }
+    if !COVERING.load(Ordering::SeqCst) {
+        // Covers the screen whose menu bar was clicked.
+        if let Some(win) = app.get_window("main") {
+            crate::screen::to_pointer_screen(&win);
+        }
+    }
     let _ = w.unminimize();
     let _ = w.show();
     if cover {

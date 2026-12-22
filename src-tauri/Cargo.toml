@@ -50,7 +50,7 @@ tempfile = "3"
 objc2 = "0.6"
 # The web panel's content blocker (see shield.rs).
 block2 = "0.6"
-objc2-foundation = { version = "0.3", features = ["NSString"] }
+objc2-foundation = { version = "0.3", features = ["NSString", "NSGeometry"] }
 
 # Linux: the web panel's webview is laid over brausa in a GtkOverlay (see web.rs).
 [target.'cfg(target_os = "linux")'.dependencies]
