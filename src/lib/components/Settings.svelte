@@ -1,21 +1,24 @@
 <script lang="ts">
-  /** Small settings popover: interface language, hidden file formats and updates. */
-  import { fade } from 'svelte/transition';
+  /** The settings, shown in the sidebar in place of the web or the machine: interface language, theme, hidden file formats and updates. */
   import { i18n, LANGS, systemLang, t, type LangChoice } from '../i18n/index.svelte';
   import { app } from '../state/app.svelte';
   import { parseExtList } from '../core/views';
   import { updates } from '../state/updates.svelte';
   import Icon from './Icon.svelte';
   import { theme, THEMES, type ThemeChoice } from '../state/theme.svelte';
+  import { web } from '../state/web.svelte';
+
+  /** Minutes after which tabs not shown go to sleep (0: never). */
+  const sleepOptions = [0, 5, 10, 20, 30, 60];
+  const hiddenSites = $derived(Object.entries(web.hidden).filter(([, r]) => r.length).sort(([a], [b]) => a.localeCompare(b)));
 
   let { onclose }: { onclose: () => void } = $props();
   const sys = LANGS.find((l) => l.key === systemLang())?.label ?? 'English';
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && onclose()} />
-
-<div class="scrim" role="presentation" onpointerdown={onclose}></div>
-<div class="pop" role="dialog" aria-label={t('settings.title')} transition:fade={{ duration: 100 }}>
+<!-- Escape inside the settings: back to the side shown before. -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<div class="settings" role="region" aria-label={t('settings.title')} onkeydown={(e) => e.key === 'Escape' && onclose()}>
   <h3>{t('settings.title')}</h3>
 
   <label class="row">
@@ -54,6 +57,30 @@
   />
 
   <div class="sep"></div>
+  <!-- The web side (ideas from the Search browser). -->
+  <div class="row head"><span>{t('settings.web')}</span></div>
+  <label class="check">
+    <input type="checkbox" checked={web.adblock} onchange={(e) => web.setAdblock(e.currentTarget.checked)} />
+    {t('webpane.adblock')}
+  </label>
+  <label class="row">
+    <span>{t('webpane.sleepAfter')}</span>
+    <select value={web.sleepMinutes} onchange={(e) => web.setSleepMinutes(Number(e.currentTarget.value))}>
+      {#each sleepOptions as m (m)}<option value={m}>{m ? t('webpane.minutes', { n: m }) : t('webpane.never')}</option>{/each}
+    </select>
+  </label>
+  <div class="row sub"><span>{t('settings.hiddenOnSites')}</span></div>
+  {#each hiddenSites as [site, rules] (site)}
+    <div class="site">
+      <span class="host" title={rules.join('\n')}>{site}</span>
+      <span class="ver">{rules.length}</span>
+      <button title={t('settings.showAgain')} aria-label={t('settings.showAgain')} onclick={() => web.showHiddenOn(site)}><Icon name="x" size={11} /></button>
+    </div>
+  {:else}
+    <p class="none">{t('settings.nothingHidden')}</p>
+  {/each}
+
+  <div class="sep"></div>
   <div class="row head">
     <span>{t('settings.updates')}</span>
     {#if updates.version}<span class="ver">{t('settings.version', { version: updates.version })}</span>{/if}
@@ -78,23 +105,8 @@
 </div>
 
 <style>
-  .scrim {
-    position: fixed;
-    inset: 0;
-    z-index: 95;
-  }
-  .pop {
-    position: absolute;
-    top: calc(var(--toolbar-h) + 4px);
-    left: 10px;
-    z-index: 96;
-    width: 280px;
-    padding: 12px 14px 14px;
-    border-radius: 11px;
-    background: var(--bg-elev);
-    box-shadow:
-      var(--shadow),
-      0 0 0 1px var(--line);
+  .settings {
+    padding: 10px 12px 14px;
     font-size: 13px;
   }
   h3 {
@@ -112,7 +124,8 @@
     font-weight: 600;
   }
   select {
-    max-width: 160px;
+    min-width: 0;
+    max-width: 60%;
     padding: 4px 6px;
     border-radius: 6px;
     border: 1px solid var(--line);
@@ -139,6 +152,42 @@
     gap: 6px;
     font-size: 12px;
     color: var(--fg-muted);
+  }
+  .row.sub {
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--fg-muted);
+  }
+  .site {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 0 2px 2px;
+    font-size: 12px;
+  }
+  .host {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .site button {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
+    color: var(--fg-faint);
+  }
+  .site button:hover {
+    background: var(--bg-sunken);
+    color: var(--fg);
+  }
+  .none {
+    margin: 2px 0 0 2px;
+    font-size: 12px;
+    color: var(--fg-faint);
   }
   .ver {
     font-size: 11px;

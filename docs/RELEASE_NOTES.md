@@ -14,6 +14,14 @@ brausa is not signed by Apple or Microsoft, so the first start has to be allowed
 | Windows | `brausa_*_x64-setup.exe` or `.msi` | SmartScreen → **More info** → **Run anyway** |
 | Linux | `.AppImage` (make executable) or `.deb` | – |
 
+### New in 0.31
+
+- **Settings in the sidebar:** the gear shows the settings in the sidebar, in place of Web or Machine; clicking it again goes back. New section **Web**: ad blocker, how soon tabs sleep, and the sites where something is hidden (× shows it again).
+- **Web panel in full screen keeps the sidebar** beside the page when the sidebar is open, so Machine, Web and the settings stay reachable. While brausa covers the screen, the cat is in the web panel's bar too.
+- **brausa opens on the screen you clicked:** on start, on a click on the Dock icon and from the menu-bar cat, the window comes to the screen with the mouse pointer.
+- **Menu-bar cat in full screen:** puts brausa away when it is in front, brings it back otherwise; after leaving full screen it covers the screen again as before.
+- Bigger icons in the view buttons; the programs sign is now a spanner.
+
 ### New in 0.30
 
 - **Web / Machine:** top left now reads ☰ · Web · Machine · ⚙. The sidebar has two sides in one place: Machine shows places, projects and folders as before, Web shows the web panel's tabs and workspaces. Clicking the side shown closes the sidebar.
@@ -197,6 +205,14 @@ brausa ist nicht signiert, deshalb muss der erste Start freigegeben werden. Die 
 | macOS (Apple Silicon und Intel) | `brausa_*_universal.dmg` | macOS 15+: Starten, „Fertig“, dann Systemeinstellungen → Datenschutz & Sicherheit → **Dennoch öffnen**. macOS 14 und älter: ctrl-Klick → **Öffnen** |
 | Windows | `brausa_*_x64-setup.exe` oder `.msi` | SmartScreen → **Weitere Informationen** → **Trotzdem ausführen** |
 | Linux | `.AppImage` (ausführbar machen) oder `.deb` | – |
+
+### Neu in 0.31
+
+- **Einstellungen in der Seitenleiste:** Das Zahnrad zeigt die Einstellungen in der Seitenleiste, anstelle von Web oder Machine; ein zweiter Klick geht zurück. Neuer Abschnitt **Web**: Werbeblocker, wann Tabs schlafen, und die Seiten, auf denen etwas ausgeblendet ist (× zeigt es wieder).
+- **Web-Fenster im Vollbild behält die Seitenleiste** neben der Seite, wenn sie offen ist, so bleiben Machine, Web und die Einstellungen erreichbar. Während brausa den Bildschirm füllt, sitzt die Katze auch in der Leiste des Web-Fensters.
+- **brausa öffnet auf dem angeklickten Bildschirm:** beim Start, beim Klick aufs Dock-Symbol und über die Katze in der Menüleiste kommt das Fenster auf den Bildschirm mit dem Mauszeiger.
+- **Katze in der Menüleiste im Vollbild:** blendet brausa aus, wenn es vorn ist, holt es sonst zurück; nach dem Vollbild füllt sie den Bildschirm wieder wie gewohnt.
+- Größere Symbole in den Ansichts-Knöpfen; das Programme-Zeichen ist jetzt ein Schraubenschlüssel.
 
 ### Was drin ist
 

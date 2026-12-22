@@ -47,7 +47,7 @@ pub fn toggle<R: Runtime>(app: &AppHandle<R>) {
     let visible = w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false);
     // Also in full screen (the green button, or a page's full-screen button) while brausa is in
     // front: the icon puts brausa away. In front of it is another app: brausa comes back.
-    let full = COVERING.load(Ordering::SeqCst) || (w.is_fullscreen().unwrap_or(false) && w.is_focused().unwrap_or(false));
+    let full = COVERING.load(Ordering::SeqCst) || (mac::native_fullscreen(&w) && w.is_focused().unwrap_or(false));
     if visible && full {
         hide(app);
     } else {
@@ -58,7 +58,7 @@ pub fn toggle<R: Runtime>(app: &AppHandle<R>) {
 fn show<R: Runtime>(app: &AppHandle<R>, cover: bool) {
     let Some(w) = app.get_webview_window("main") else { return };
     // In full screen already: only brought to the front.
-    let cover = cover && !w.is_fullscreen().unwrap_or(false);
+    let cover = cover && !mac::native_fullscreen(&w);
     let fade = cover && !COVERING.load(Ordering::SeqCst);
     if fade {
         // Comes in softly, as windows did in Aqua (the page zooms in from the icon, see App.svelte).
@@ -171,6 +171,15 @@ mod mac {
         unsafe { p.as_ref() }
     }
 
+    /// The window is in macOS full screen right now (its own space). Asked of the window itself:
+    /// the state tao keeps can lag behind after leaving full screen.
+    pub fn native_fullscreen<R: Runtime>(w: &tauri::WebviewWindow<R>) -> bool {
+        const FULL_SCREEN: usize = 1 << 14;
+        let Some(nw) = ns_window(w) else { return w.is_fullscreen().unwrap_or(false) };
+        let mask: usize = unsafe { msg_send![nw, styleMask] };
+        mask & FULL_SCREEN != 0
+    }
+
     pub fn set_alpha<R: Runtime>(w: &tauri::WebviewWindow<R>, a: f64) {
         if let Some(nw) = ns_window(w) {
             unsafe {
@@ -199,6 +208,9 @@ mod mac {
 mod mac {
     use tauri::Runtime;
     pub fn set_alpha<R: Runtime>(_: &tauri::WebviewWindow<R>, _: f64) {}
+    pub fn native_fullscreen<R: Runtime>(w: &tauri::WebviewWindow<R>) -> bool {
+        w.is_fullscreen().unwrap_or(false)
+    }
     pub fn top_inset<R: Runtime>(_: &tauri::WebviewWindow<R>) -> f64 {
         0.0
     }

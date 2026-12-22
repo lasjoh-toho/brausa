@@ -5,6 +5,7 @@
    * would otherwise end up underneath it.
    */
   import { onMount } from 'svelte';
+  import CoverExit from './CoverExit.svelte';
   import { app } from '../state/app.svelte';
   import { drag } from '../state/drag.svelte';
   import { wikis } from '../state/wikis.svelte';
@@ -179,7 +180,8 @@
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && web.fullscreen && !finding && web.toggleFullscreen(false)} />
 
-<aside class="web" class:fullscreen={web.fullscreen} style:width={web.fullscreen ? null : `${web.width}px`}>
+<!-- In full screen the sidebar (Machine, Web, settings) stays beside the page when it is open. -->
+<aside class="web" class:fullscreen={web.fullscreen} class:beside={web.fullscreen && app.sidebarOpen && !app.presenting} style:width={web.fullscreen ? null : `${web.width}px`}>
   <div class="grip" onpointerdown={resize} role="separator" aria-orientation="vertical" aria-label={t('webpane.resize')}></div>
   {#if web.mode !== 'doc' || !board.reader}
   <div class="bar" class:gone={web.barsHidden && !web.suggest}>
@@ -208,6 +210,7 @@
         >
       {/if}
     </form>
+    {#if web.fullscreen}<CoverExit />{/if}
     <button class="btn icon" class:on={web.fullscreen} onclick={() => web.toggleFullscreen()} title={web.fullscreen ? t('webpane.fullscreenOff') : t('webpane.fullscreenOn')} aria-label={t('webpane.fullscreenOn')}><Icon name="fit" size={14} /></button>
     <button class="btn icon" onclick={() => (web.toggleFullscreen(false), web.toggle(false))} aria-label={t('webpane.closePane')}><Icon name="x" size={14} /></button>
   </div>
@@ -769,6 +772,10 @@
     z-index: 70;
     width: auto;
     border-left: none;
+  }
+  .web.fullscreen.beside {
+    left: var(--sidebar-w);
+    border-left: 1px solid var(--line);
   }
   .web.fullscreen .grip {
     display: none;

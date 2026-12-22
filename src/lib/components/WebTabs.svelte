@@ -57,7 +57,6 @@
     } else if (e.key === 'Escape') query = '';
   }
 
-  const options = [0, 5, 10, 20, 30, 60];
 </script>
 
 <div class="webtabs">
@@ -122,12 +121,6 @@
     {#if asleep}
       <p class="sleeping"><Icon name="moon" size={11} />{tn('webpane.sleeping', asleep)}</p>
     {/if}
-    <label class="sleep">
-      {t('webpane.sleepAfter')}
-      <select value={web.sleepMinutes} onchange={(e) => web.setSleepMinutes(Number((e.target as HTMLSelectElement).value))}>
-        {#each options as m (m)}<option value={m}>{m ? t('webpane.minutes', { n: m }) : t('webpane.never')}</option>{/each}
-      </select>
-    </label>
   </div>
 </div>
 
@@ -312,16 +305,5 @@
     padding: 8px 10px;
     border-radius: 9px;
     background: color-mix(in srgb, var(--fg) 4%, transparent);
-  }
-  .sleep {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .sleep select {
-    font-size: 11.5px;
-    border: none;
-    background: none;
-    color: var(--fg-faint);
   }
 </style>
