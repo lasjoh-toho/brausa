@@ -98,7 +98,7 @@
 <div class="wrap">
   <div class="map" bind:this={el}></div>
   <p class="note">
-    {t('mapview.located', { n: located.length })}{missing ? ` · ${t('mapview.missing', { n: missing })}` : ''} · {t('mapview.hint')}
+    {t('mapview.located', { n: located.length })}{missing ? ` · ${t('mapview.missing', { n: missing })}` : ''}
   </p>
 </div>
 

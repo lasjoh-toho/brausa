@@ -10,7 +10,7 @@
       <stop offset="1" stop-color="#173a7a" />
     </linearGradient>
   </defs>
-  <rect x="1" y="1" width="22" height="22" rx="5.5" fill="url(#app-glyph-bg)" />
+  <rect x="1" y="1" width="22" height="22" rx="5.5" fill="url(#app-glyph-bg)" fill-opacity="0.55" />
   <mask id="app-glyph-jaw">
     <rect width="24" height="24" fill="#fff" />
     <!-- The jaw: a slot from the middle of the head out to the right. -->

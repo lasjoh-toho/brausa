@@ -466,7 +466,6 @@
     {/each}
   </div>
 
-  <p class="hint">{t('leinwand.hint', { key: copyKey })}</p>
 </section>
 
 <style>
@@ -790,13 +789,5 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .hint {
-    position: absolute;
-    left: 14px;
-    bottom: 8px;
-    margin: 0;
-    font-size: 11px;
-    color: var(--fg-faint);
-    pointer-events: none;
-  }
+
 </style>

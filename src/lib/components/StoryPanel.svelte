@@ -137,7 +137,6 @@
         </div>
       {/if}
     </div>
-    <p class="hint">{t('board.story.hint')}</p>
   {/if}
 </aside>
 
@@ -276,9 +275,5 @@
     font-size: 12px;
     color: var(--fg-faint);
   }
-  .hint {
-    margin: 0;
-    font-size: 11px;
-    color: var(--fg-faint);
-  }
+
 </style>
