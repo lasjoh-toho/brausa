@@ -21,6 +21,7 @@ Tooltip.
 | `board.story.hint` | Story-Panel | Präsentation: Pfeiltasten/Leertaste blättern, O zeigt alles, Esc beendet. Im Wiki wird jede Story ein Story-Tiddler für das Pinboard. |
 | `webpane.startInfo` | Startseite des Web-Fensters | Das Web-Fenster hat eigene Cookies und Logins, getrennt von deinem Browser, und keinen Zugriff auf brausa oder deine Dateien. Downloads und gespeicherte Seiten landen im offenen Projekt (bzw. im aktuellen Ordner). „Auf die Map“ legt die Markierung als Karte mit Link auf die Projektmap. |
 | `webpane.startLocal` | Startseite des Web-Fensters | Lokale Webseiten: Rechtsklick auf eine HTML-Datei → „Im Web-Fenster öffnen“. |
+| `settings.hiddenHint` | Einstellungen, unter „Ausgeblendete Formate“ (jetzt nur als Tooltip) | Dateien dieser Endungen werden nicht angezeigt. „Systemdateien zeigen“ blendet sie wieder ein. |
 | `panel.dragHint` | Fußzeile des zweiten Panels | Ziehen verschiebt, mit ⌥/Strg kopieren |
 
 Geblieben sind Zustandsmeldungen (z. B. „Kann nicht abgespielt werden“, „Lädt …“,

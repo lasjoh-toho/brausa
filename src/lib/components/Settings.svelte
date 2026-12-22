@@ -45,13 +45,13 @@
     type="text"
     spellcheck="false"
     placeholder={t('settings.hiddenPlaceholder')}
+    title={t('settings.hiddenHint')}
     value={app.hiddenExts.map((x) => '.' + x).join(', ')}
     onchange={(e) => {
       app.setHiddenExts(parseExtList(e.currentTarget.value));
       e.currentTarget.value = app.hiddenExts.map((x) => '.' + x).join(', ');
     }}
   />
-  <div class="hint">{t('settings.hiddenHint')}</div>
 
   <div class="sep"></div>
   <div class="row head">
@@ -132,11 +132,7 @@
     font: inherit;
     font-size: 12px;
   }
-  .hint {
-    margin-top: 4px;
-    font-size: 11px;
-    color: var(--fg-faint);
-  }
+
   .check {
     display: flex;
     align-items: center;
