@@ -412,7 +412,8 @@
     margin: 6px -4px 0;
     padding: 2px 4px 8px;
     border-radius: 12px;
-    background: linear-gradient(180deg, hsl(var(--g) 70% 55% / var(--wash)) 0%, hsl(var(--g) 70% 55% / calc(var(--wash) * 0.35)) 55%, transparent 100%);
+    /* Quieter than before, closer to the Search browser's plain sidebar. */
+    background: linear-gradient(180deg, hsl(var(--g) 70% 55% / calc(var(--wash) * 0.5)) 0%, transparent 70%);
   }
   .grp > .section:first-child {
     margin-top: 10px;
@@ -507,31 +508,33 @@
     font-size: 11.5px;
     color: var(--fg-faint);
   }
+  /* Rows as quiet as the web side's tabs (the look of the Search browser). */
   .place {
     display: flex;
     align-items: center;
-    gap: 8px;
-    height: 28px;
+    gap: 9px;
+    height: 30px;
     padding: 0 8px;
-    border-radius: 7px;
+    border-radius: 8px;
+    font-size: 13px;
     color: var(--fg-muted);
     user-select: none;
   }
   /* Places and drives (the favourites): larger text, coloured icons. */
   .place[data-place],
   .place[data-drop='folder']:not([data-place]) {
-    gap: 10px;
-    height: 32px;
-    font-size: 14px;
+    gap: 9px;
+    height: 30px;
+    font-size: 13px;
     color: var(--fg);
   }
-  .place:hover,
-  .place.current {
-    background: color-mix(in srgb, var(--bg-sunken) 75%, transparent);
+  .place:hover {
+    background: color-mix(in srgb, var(--fg) 4%, transparent);
     color: var(--fg);
   }
   .place.current {
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 80%, transparent);
+    background: color-mix(in srgb, var(--fg) 8%, transparent);
+    color: var(--fg);
   }
   .place.hit {
     background: var(--accent-soft);
