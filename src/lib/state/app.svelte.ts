@@ -1098,6 +1098,19 @@ class AppState {
   /** Stream stopped at WALK_LIMIT files: there are more below this folder. */
   truncated = $state(false);
 
+  /** Folder, kind and mode the limit dialog was closed for; it comes back somewhere else, or once nothing is visible. */
+  private truncSeen = $state('');
+  private get truncKey() {
+    return JSON.stringify([this.cwd, this.typeFilter, this.recursive, this.visible.length === 0]);
+  }
+  /** The dialog about the file limit with subfolders is up. */
+  get truncNotice() {
+    return this.truncated && !this.dupes && this.truncSeen !== this.truncKey;
+  }
+  closeTruncNotice() {
+    this.truncSeen = this.truncKey;
+  }
+
   async loadMediaInfo() {
     const run = ++this.mediaRun;
     const todo = this.raw.filter(
