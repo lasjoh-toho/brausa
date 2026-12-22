@@ -46,7 +46,7 @@
 
   // Anything brausa draws over the panel must not end up under the native page.
   const covered = $derived(
-    !!web.listOpen || web.suggest || sendOpen || tabsOpen || web.collectDialog || !!app.preview || !!app.menu || !!app.dialog || app.sizeSelectOpen || !!app.batchRenaming || app.gridEditorOpen || app.tagBarOpen || wikis.editing !== null || wikis.overlaysOpen || wikis.overviewOpen || wikis.settingsOpen || !!wikis.webSync || (drag.active && drag.source !== 'web')
+    !!web.listOpen || web.suggest || web.searchMenu || sendOpen || tabsOpen || web.collectDialog || !!app.preview || !!app.menu || !!app.dialog || app.sizeSelectOpen || !!app.batchRenaming || app.gridEditorOpen || app.tagBarOpen || wikis.editing !== null || wikis.overlaysOpen || wikis.overviewOpen || wikis.settingsOpen || !!wikis.webSync || (drag.active && drag.source !== 'web')
   );
 
   function measure() {
