@@ -14,6 +14,12 @@ brausa is not signed by Apple or Microsoft, so the first start has to be allowed
 | Windows | `brausa_*_x64-setup.exe` or `.msi` | SmartScreen → **More info** → **Run anyway** |
 | Linux | `.AppImage` (make executable) or `.deb` | – |
 
+### New in 0.31.1
+
+- **Cat and full screen fixed:** coming and going from the cat (menu bar or top bar) now happens one change at a time. Quick clicks and full screen in between no longer leave an invisible window over the screen or the window without its three buttons top left. Tested on a Mac runner with 64 quick and slow changes.
+- **Web search from the search field:** Return shows search engines under the field (arrows and Return open the search in a new web tab); Return again shows the history filtered by the words.
+- The program bar is always closed when brausa starts.
+
 ### New in 0.31
 
 - **Settings in the sidebar:** the gear shows the settings in the sidebar, in place of Web or Machine; clicking it again goes back. New section **Web**: ad blocker, how soon tabs sleep, and the sites where something is hidden (× shows it again).
@@ -205,6 +211,12 @@ brausa ist nicht signiert, deshalb muss der erste Start freigegeben werden. Die 
 | macOS (Apple Silicon und Intel) | `brausa_*_universal.dmg` | macOS 15+: Starten, „Fertig“, dann Systemeinstellungen → Datenschutz & Sicherheit → **Dennoch öffnen**. macOS 14 und älter: ctrl-Klick → **Öffnen** |
 | Windows | `brausa_*_x64-setup.exe` oder `.msi` | SmartScreen → **Weitere Informationen** → **Trotzdem ausführen** |
 | Linux | `.AppImage` (ausführbar machen) oder `.deb` | – |
+
+### Neu in 0.31.1
+
+- **Katze und Vollbild repariert:** Kommen und Gehen über die Katze (Menüleiste oder Kopfleiste) passiert jetzt Schritt für Schritt. Schnelle Klicks und Vollbild dazwischen hinterlassen kein unsichtbares Fenster mehr über dem Bildschirm und kein Fenster ohne die drei Knöpfe oben links. Getestet auf einem Mac-Runner mit 64 schnellen und langsamen Wechseln.
+- **Websuche aus der Suchleiste:** Return zeigt Suchmaschinen unter dem Feld (Pfeile und Return öffnen die Suche in einem neuen Web-Tab); ein zweites Return zeigt den Verlauf, gefiltert nach den Wörtern.
+- Die App-Leiste ist beim Start immer zu.
 
 ### Neu in 0.31
 
