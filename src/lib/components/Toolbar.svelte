@@ -18,7 +18,7 @@
   import { leinwandRecent } from '../state/leinwand-recent.svelte';
 
   /** Web or Machine: shows that side of the sidebar (opening it); clicking the side shown closes it. */
-  function side(which: 'web' | 'machine') {
+  function side(which: 'web' | 'machine' | 'todo') {
     if (app.sidebarOpen && web.side === which) return app.toggleSidebar();
     web.setSide(which);
     if (!app.sidebarOpen) app.toggleSidebar();
@@ -140,6 +140,8 @@
     <span class="sides" role="tablist" title={t('webpane.side.title')}>
       <button role="tab" class:on={app.sidebarOpen && web.side === 'machine'} aria-selected={web.side === 'machine'} onclick={() => side('machine')}>{t('webpane.side.machine')}</button>
       <button role="tab" class:on={app.sidebarOpen && web.side === 'web'} aria-selected={web.side === 'web'} onclick={() => side('web')}>{t('webpane.side.web')}</button>
+      <!-- Also a drop target: text, links and files dropped on it become to-dos, whichever side is shown. -->
+      <button role="tab" class:on={app.sidebarOpen && web.side === 'todo'} class:hit={drag.active && drag.hit?.kind === 'todo'} data-drop="todo" aria-selected={web.side === 'todo'} onclick={() => side('todo')}>{t('webpane.side.todo')}</button>
     </span>
     {#if app.backend.name === 'demo'}<span class="demo" title={t('sidebar.demoHint')}>Demo</span>{/if}
     <span class="grow" data-tauri-drag-region></span>
@@ -611,6 +613,10 @@
     background: var(--bg-elev);
     color: var(--fg);
     box-shadow: 0 0 0 1px var(--line);
+  }
+  .sides button.hit {
+    background: var(--accent);
+    color: #fff;
   }
   .gear {
     position: relative;

@@ -864,8 +864,35 @@ export class DemoBackend implements Backend {
   }
 
   /** Demo bags hold no texts: titles of the generated placeholder tiddlers only. */
-  async wikiAddTiddler(_name: string, fields: Record<string, string>): Promise<string> {
-    return fields.title ?? 'Snippet';
+  /** The demo keeps the tiddlers it is given (the to-do list) in memory, per wiki. */
+  private tiddlers = new Map<string, Map<string, Record<string, string>>>();
+  private wikiTiddlers(name: string) {
+    let m = this.tiddlers.get(name);
+    if (!m) this.tiddlers.set(name, (m = new Map()));
+    return m;
+  }
+
+  async wikiAddTiddler(name: string, fields: Record<string, string>): Promise<string> {
+    const m = this.wikiTiddlers(name);
+    const base = fields.title || 'Snippet';
+    let title = base;
+    for (let n = 2; m.has(title); n++) title = `${base} ${n}`;
+    const now = new Date().toISOString().replace(/\D/g, '').slice(0, 17);
+    m.set(title, { created: now, ...fields, title, modified: now });
+    return title;
+  }
+
+  async wikiTagged(name: string, tag: string) {
+    return [...this.wikiTiddlers(name).values()].filter((f) => (f.tags ?? '').split(' ').includes(tag)).map((fields) => ({ fields, bag: `wiki-${name}` }));
+  }
+
+  async wikiUpdateTiddler(name: string, fields: Record<string, string>) {
+    this.wikiTiddlers(name).set(fields.title, { ...fields, modified: new Date().toISOString().replace(/\D/g, '').slice(0, 17) });
+  }
+
+  async wikiDeleteTiddler(name: string, title: string) {
+    this.wikiTiddlers(name).delete(title);
+    return true;
   }
 
   async wikiSearch(query: string): Promise<WikiHit[]> {

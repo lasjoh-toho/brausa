@@ -14,6 +14,11 @@ brausa is not signed by Apple or Microsoft, so the first start has to be allowed
 | Windows | `brausa_*_x64-setup.exe` or `.msi` | SmartScreen → **More info** → **Run anyway** |
 | Linux | `.AppImage` (make executable) or `.deb` | – |
 
+### New in 0.32
+
+- **To-do list in the sidebar:** top left now reads Machine · Web · **Todo**. Drag marked text, a link or a picture out of the web panel (or files from the Finder, snippets from a document) onto the list, or onto the "Todo" button itself while another side is shown: each becomes a to-do whose title links back to the page or file. Type new ones in the field at the top; tick off, delete, done ones folded away.
+- **The list is a TiddlyWiki:** the to-dos are tiddlers tagged „Todo“ (done ones also „erledigt“) in the wiki „Todo“, made on first use as a folder wiki `Todo-Wiki` in your home folder (another wiki can be chosen at the top of the list). Link that wiki to your MultiWikiServer or its file on the web (wiki settings) and every change goes there, so the list can be read and ticked off on the phone; its start page „Todo“ shows the list with checkboxes and a field for new ones. ↻ fetches what was changed on the phone.
+
 ### New in 0.31
 
 - **Settings in the sidebar:** the gear shows the settings in the sidebar, in place of Web or Machine; clicking it again goes back. New section **Web**: ad blocker, how soon tabs sleep, and the sites where something is hidden (× shows it again).
@@ -205,6 +210,11 @@ brausa ist nicht signiert, deshalb muss der erste Start freigegeben werden. Die 
 | macOS (Apple Silicon und Intel) | `brausa_*_universal.dmg` | macOS 15+: Starten, „Fertig“, dann Systemeinstellungen → Datenschutz & Sicherheit → **Dennoch öffnen**. macOS 14 und älter: ctrl-Klick → **Öffnen** |
 | Windows | `brausa_*_x64-setup.exe` oder `.msi` | SmartScreen → **Weitere Informationen** → **Trotzdem ausführen** |
 | Linux | `.AppImage` (ausführbar machen) oder `.deb` | – |
+
+### Neu in 0.32
+
+- **Todo-Liste in der Seitenleiste:** oben links steht jetzt Machine · Web · **Todo**. Markierten Text, einen Link oder ein Bild aus dem Web-Fenster (oder Dateien aus dem Finder, Snippets aus einem Dokument) auf die Liste ziehen – oder auf den Knopf „Todo“, während eine andere Seite offen ist: Jedes wird eine Aufgabe, deren Titel zurück zur Seite oder Datei verlinkt. Neue Aufgaben ins Feld oben tippen; abhaken, löschen, Erledigte zugeklappt darunter.
+- **Die Liste ist ein TiddlyWiki:** die Aufgaben sind Tiddler mit dem Tag „Todo“ (erledigte zusätzlich „erledigt“) im Wiki „Todo“, das beim ersten Mal als Ordner-Wiki `Todo-Wiki` im Benutzerordner angelegt wird (oben in der Liste lässt sich ein anderes Wiki wählen). Das Wiki mit dem MultiWikiServer oder seiner Datei im Web verbinden (Wiki-Einstellungen), dann geht jede Änderung dorthin, und die Liste lässt sich auf dem Handy lesen und abhaken; seine Startseite „Todo“ zeigt die Liste mit Häkchen und einem Feld für neue Aufgaben. ↻ holt, was auf dem Handy geändert wurde.
 
 ### Neu in 0.31
 

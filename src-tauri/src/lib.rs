@@ -725,6 +725,23 @@ async fn tw_add_tiddler(w: State<'_, Wikis>, name: String, fields: tw::Fields) -
     w.0.lock().map_err(err)?.add_to_wiki(&name, fields).map_err(err)
 }
 
+/// The tiddlers of a wiki with a tag (the to-do list), each with its bag.
+#[tauri::command]
+async fn tw_tagged(w: State<'_, Wikis>, name: String, tag: String) -> CmdResult<Vec<serde_json::Value>> {
+    let list = w.0.lock().map_err(err)?.tagged(&name, &tag).map_err(err)?;
+    Ok(list.into_iter().map(|(fields, bag)| serde_json::json!({ "fields": fields, "bag": bag })).collect())
+}
+
+#[tauri::command]
+async fn tw_update_tiddler(w: State<'_, Wikis>, name: String, fields: tw::Fields) -> CmdResult<()> {
+    w.0.lock().map_err(err)?.update_in_wiki(&name, fields).map_err(err)
+}
+
+#[tauri::command]
+async fn tw_delete_tiddler(w: State<'_, Wikis>, name: String, title: String) -> CmdResult<bool> {
+    w.0.lock().map_err(err)?.delete_from_wiki(&name, &title).map_err(err)
+}
+
 #[tauri::command]
 async fn tw_search(w: State<'_, Wikis>, query: String) -> CmdResult<Vec<tw::Hit>> {
     Ok(w.0.lock().map_err(err)?.search(&query, 200))
@@ -1274,6 +1291,9 @@ pub fn run() {
             tw_overlays,
             tw_layers,
             tw_add_tiddler,
+            tw_tagged,
+            tw_update_tiddler,
+            tw_delete_tiddler,
             tw_search,
             tw_web_fetch,
             tw_web_apply,
