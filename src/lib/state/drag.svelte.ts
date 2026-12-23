@@ -22,7 +22,7 @@ import { PROGRAM_EXT, programName, type Alias } from '../core/launcher';
 import { launcher } from './launcher.svelte';
 import { apps } from './apps.svelte';
 
-export type DropKind = 'folder' | 'crumb' | 'tray' | 'canvas' | 'column' | 'grid-trigger' | 'grid-cell' | 'grid-up' | 'board' | 'project' | 'notes' | 'kanban' | 'wiki' | 'places' | 'apptab' | 'appalias' | 'appcat' | 'lwfloor' | 'tag';
+export type DropKind = 'folder' | 'crumb' | 'tray' | 'canvas' | 'column' | 'grid-trigger' | 'grid-cell' | 'grid-up' | 'board' | 'project' | 'notes' | 'kanban' | 'wiki' | 'places' | 'apptab' | 'appalias' | 'appcat' | 'lwfloor' | 'tag' | 'todo';
 
 /** The project map handles its own drops (where on which card), see ProjectMap.svelte. */
 export type BoardDrop = (items: Entry[], x: number, y: number, data?: unknown) => void | Promise<void>;
@@ -107,6 +107,8 @@ class DragController {
         return t('drag.toPlaces');
       case 'wiki':
         return t('drag.toWiki', { name: h.key ?? '' });
+      case 'todo':
+        return t('todo.drop');
       case 'apptab':
         return t('launcher.dropOnTab', { tab: launcher.tabs.find((x) => x.id === h.key)?.name ?? '' });
       case 'appalias':
@@ -554,6 +556,22 @@ export async function performDrop(h: DropHit, items: Entry[], source: string, co
           const title = await app.backend.wikiAddTiddler(name, f);
           app.toast(t('drag.wikiAdded', { title, name }));
         }
+        break;
+      }
+      case 'todo': {
+        // Into the to-do list: the text (or the name) as the to-do, its source as the link.
+        const { todo } = await import('./todo.svelte');
+        const d = data as { snippet?: { quote: string; page?: number }; note?: NoteCard } | undefined;
+        const added: (string | undefined)[] = [];
+        if (d?.note) {
+          const ref = d.note.refs?.[0];
+          const source = ref?.href ?? ref?.path ?? '';
+          const text = d.note.kind === 'snippet' ? d.note.text : d.note.title || (source ? '' : d.note.text);
+          added.push(await todo.add({ text, source, sourceTitle: ref?.title ?? ref?.name }));
+        } else if (d?.snippet) added.push(await todo.add({ text: d.snippet.quote, source: items[0]?.path, sourceTitle: items[0]?.name }));
+        else for (const e of items) added.push(await todo.add({ text: e.name, source: e.path, sourceTitle: e.name }));
+        const ok = added.filter(Boolean);
+        if (ok.length === 1) app.toast(t('todo.added', { title: ok[0]! }));
         break;
       }
       case 'apptab':

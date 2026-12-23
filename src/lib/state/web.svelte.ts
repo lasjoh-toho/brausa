@@ -75,7 +75,7 @@ class WebState {
   /** Tabs not shown for this many minutes go to sleep (0: never). */
   sleepMinutes = $state<number>(store.get('webSleepMinutes', 20));
   /** The sidebar shows the machine (places, folders), the web (tabs, workspaces) or the settings. */
-  side = $state<'machine' | 'web' | 'settings'>(store.get<'machine' | 'web'>('sideTab', 'machine'));
+  side = $state<'machine' | 'web' | 'todo' | 'settings'>(store.get<'machine' | 'web' | 'todo'>('sideTab', 'machine'));
   /** The sidebar was closed when the settings opened in it: it closes again with them. */
   private settingsHid = false;
   /** Asks the tab list to put the cursor in its search (⌘K). */
@@ -237,7 +237,7 @@ class WebState {
 
   // ---------------------------------------------------------------- sidebar and hidden elements
 
-  setSide(side: 'machine' | 'web') {
+  setSide(side: 'machine' | 'web' | 'todo') {
     this.side = side;
     store.set('sideTab', side);
   }
@@ -253,7 +253,7 @@ class WebState {
   /** Back to the side shown before the settings (and the sidebar closed again if it was). */
   closeSettings() {
     if (this.side !== 'settings') return;
-    this.side = store.get<'machine' | 'web'>('sideTab', 'machine');
+    this.side = store.get<'machine' | 'web' | 'todo'>('sideTab', 'machine');
     if (this.settingsHid && app.sidebarOpen) app.toggleSidebar();
     this.settingsHid = false;
   }
@@ -550,7 +550,7 @@ class WebState {
   private async followDrag(first: WebDrag) {
     this.dragId = first.id;
     const p = this.dragPayload(first);
-    drag.webEnter(p.items, p.data, first.kind === 'image' ? null : ['board', 'project', 'notes', 'kanban', 'wiki'], p.title);
+    drag.webEnter(p.items, p.data, first.kind === 'image' ? null : ['board', 'project', 'notes', 'kanban', 'wiki', 'todo'], p.title);
     let d: WebDrag | null = first;
     const at = (d: WebDrag) => ({ x: (this.rect?.x ?? 0) + d.x, y: (this.rect?.y ?? 0) + d.y });
     while (d && d.id === first.id && d.down) {
@@ -569,6 +569,11 @@ class WebState {
   private async resolveDrop(d: WebDrag, hit: DropHit): Promise<{ items: Entry[]; data?: unknown } | null> {
     const p = this.dragPayload(d);
     if (d.kind !== 'image') return p;
+    // A picture into the to-do list: a to-do linking to the picture, nothing downloaded.
+    if (hit.kind === 'todo') {
+      const note: NoteCard = { id: '', kind: 'note', title: p.title, text: '', refs: [{ kind: 'url', href: d.src!, title: p.title, name: p.title }], at: Date.now() };
+      return { items: p.items, data: { note, fresh: true } };
+    }
     const dir = (hit.kind === 'folder' || hit.kind === 'crumb') && hit.path ? hit.path : this.target();
     if (!dir) {
       app.toast(t('web.noFolder'), true);

@@ -201,7 +201,10 @@ class WikiState {
       if (r.deletedHere.length + r.deletedThere.length) parts.push(t('wikis.mwsDeleted', { n: r.deletedHere.length + r.deletedThere.length }));
       if (parts.length || !quiet) app.toast(t('wikis.mwsSynced', { name, parts: parts.join(' · ') || t('wikis.mwsNothing') }));
       if (r.conflicts.length) app.toast(t('wikis.mwsConflicts', { list: r.conflicts.join(', ') }), true);
-      if (parts.length) await this.load();
+      if (parts.length) {
+        await this.load();
+        for (const f of this.listeners) f(name);
+      }
     } catch (e) {
       app.toast(String(e).replace(/^Error: /, ''), true);
     } finally {
@@ -219,13 +222,13 @@ class WikiState {
   /** The wiki saved itself in the web panel: into the bags, and – saving "local and on the web" – on to
    *  its web address (its MultiWikiServer, or its file there). Gathered for a moment, a wiki saves often. */
   private saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
-  afterSave(name: string, delay = 3000) {
+  afterSave(name: string, delay = 3000, quiet = false) {
     clearTimeout(this.saveTimers.get(name));
     this.saveTimers.set(
       name,
       setTimeout(async () => {
         this.saveTimers.delete(name);
-        await this.sync(name);
+        await this.sync(name, quiet);
         const r = this.recipes.find((x) => x.name === name);
         if (!r?.web || (await this.saveModeOf(name)) !== 'both') return;
         if (await app.backend.wikiMwsLinked(name).catch(() => false)) await this.mwsSync(name, true);
@@ -280,6 +283,7 @@ class WikiState {
       await this.load();
       await this.sync(name, true);
       if (n) app.toast(t('wikis.webPulled', { n, name }));
+      for (const f of this.listeners) f(name);
     }
     if (r.conflicts.length) app.toast(t('wikis.webConflicts', { list: r.conflicts.join(', ') }), true);
   }
@@ -329,6 +333,7 @@ class WikiState {
       const older = p.changed.length - p.changed.filter((c) => c.newer).length;
       if (n || plugins.length) {
         await this.load();
+        for (const f of this.listeners) f(name);
         app.toast(t('wikis.webAuto', { n, name }) + (plugins.length ? ' ' + t('wikis.webPlugins', { n: plugins.length }) : '') + (older ? ' ' + t('wikis.webOlderKept', { n: older }) : ''));
       }
     } catch (e) {
@@ -382,12 +387,19 @@ class WikiState {
       for (const [root, id] of r.maps) if (board.root === root && board.map?.id === id) await board.load(id);
       if (r.saveMode) app.toast(t('wikis.saveModeSet', { name, mode: t(`wikis.saveMode.${r.saveMode}`) }));
       await this.load();
+      if (r.pulled.length || r.deleted.length) for (const f of this.listeners) f(name);
       if (this.pending) app.toast(tn('wikis.pending', this.pending));
     } catch (e) {
       app.toast(String(e).replace(/^Error: /, ''), true);
     } finally {
       this.syncing = null;
     }
+  }
+
+  /** Told when a sync brought changes from a wiki (the to-do list reloads). */
+  private listeners: ((name: string) => void)[] = [];
+  onChanged(f: (name: string) => void) {
+    this.listeners.push(f);
   }
 
   /** Readable name of a bag in a recipe (map bags show project and map). */

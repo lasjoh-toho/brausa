@@ -501,6 +501,18 @@ export class TauriBackend implements Backend {
     return invoke<string>('tw_add_tiddler', { name, fields });
   }
 
+  wikiTagged(name: string, tag: string) {
+    return invoke<{ fields: Record<string, string>; bag: string }[]>('tw_tagged', { name, tag });
+  }
+
+  wikiUpdateTiddler(name: string, fields: Record<string, string>) {
+    return invoke<void>('tw_update_tiddler', { name, fields });
+  }
+
+  wikiDeleteTiddler(name: string, title: string) {
+    return invoke<boolean>('tw_delete_tiddler', { name, title });
+  }
+
   wikiSearch(query: string) {
     return invoke<WikiHit[]>('tw_search', { query });
   }

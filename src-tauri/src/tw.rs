@@ -1760,6 +1760,45 @@ impl Store {
         Ok(title)
     }
 
+    /// The tiddlers of a wiki (as it shows them, later bags winning) that carry `tag`, each with the
+    /// bag it lives in. The plugins and brausa's info layer are left out.
+    pub fn tagged(&self, name: &str, tag: &str) -> io::Result<Vec<(Fields, String)>> {
+        let r = self.recipe(name)?;
+        Ok(self
+            .merged(&r)?
+            .into_values()
+            .filter(|(f, b)| b != INFO && b != PLUGINS && b != OWN_PLUGINS && parse_list(f.get("tags").map(String::as_str).unwrap_or("")).iter().any(|t| t == tag))
+            .collect())
+    }
+
+    /// A tiddler of the wiki changed in brausa (a to-do ticked off): written into the bag it lives
+    /// in if that bag can be written (the own bag, a MultiWikiServer or web bag), else into the own bag.
+    pub fn update_in_wiki(&self, name: &str, mut f: Fields) -> io::Result<()> {
+        let r = self.recipe(name)?;
+        let title = f.get("title").cloned().ok_or_else(|| err("Tiddler ohne Titel"))?;
+        let own = r.bags.last().cloned().ok_or_else(|| err("Wiki ohne Bag"))?;
+        let bag = self
+            .merged(&r)?
+            .remove(&title)
+            .map(|(_, b)| b)
+            .filter(|b| r.bags.contains(b) && !b.starts_with(MAP_BAG) && !self.bag_readonly(b))
+            .unwrap_or(own);
+        let now = chrono::Utc::now().format("%Y%m%d%H%M%S%3f").to_string();
+        f.entry("created".into()).or_insert_with(|| now.clone());
+        f.insert("modified".into(), now);
+        self.put_tiddler(&bag, &f)
+    }
+
+    /// A tiddler deleted in brausa: gone from every bag of the wiki that can be written. Returns
+    /// false when a copy in a read-only shared bag still shows it.
+    pub fn delete_from_wiki(&self, name: &str, title: &str) -> io::Result<bool> {
+        let r = self.recipe(name)?;
+        for b in r.bags.iter().filter(|b| !b.starts_with(MAP_BAG) && !self.bag_readonly(b)) {
+            self.delete_tiddler(b, title)?;
+        }
+        Ok(!self.merged(&r)?.contains_key(title))
+    }
+
     /// Throw the temporary bag of a web comparison away (brausa ≤ 0.16 kept the web version in one).
     pub fn web_discard(&self, name: &str) -> io::Result<()> {
         let d = self.bag_dir(&Self::tmp_bag(name))?;
@@ -3043,6 +3082,41 @@ mod tests {
         let bag = store.bag_tiddlers(&own).unwrap();
         assert_eq!(bag["Zitat 1 2"].0["text"], "zwei");
         assert_eq!(bag["Zitat 1"].0["modified"].len(), 17, "TiddlyWiki date");
+    }
+
+    #[test]
+    fn todos_are_listed_ticked_off_and_deleted_in_the_bag_they_live_in() {
+        let (t, store, proj) = setup();
+        let mut r = recipe(&store, "Todo", &proj, Target { kind: "folder".into(), path: t.path().join("todo").to_string_lossy().to_string() });
+        let own = r.bags.last().cloned().unwrap();
+        // One came from the phone (a MultiWikiServer bag below the own bag).
+        store.ensure_web_bag(&mut r, "mws-handy", "Todo").unwrap();
+        store.put_tiddler("mws-handy", &f(&[("title", "Vom Handy"), ("tags", "Todo"), ("text", "")])).unwrap();
+        let mine = store.add_to_wiki("Todo", f(&[("title", "Brot kaufen"), ("tags", "Todo"), ("source", "https://example.org/")])).unwrap();
+        store.add_to_wiki("Todo", f(&[("title", "Keine Aufgabe"), ("tags", "Notiz")])).unwrap();
+        store.put_tiddler("glossar", &f(&[("title", "Geteilt"), ("tags", "[[Todo]] x"), ("text", "")])).unwrap();
+        let mut titles: Vec<String> = store.tagged("Todo", "Todo").unwrap().into_iter().map(|(f, _)| f["title"].clone()).collect();
+        titles.sort();
+        assert_eq!(titles, ["Brot kaufen", "Geteilt", "Vom Handy"]);
+
+        // Ticked off: stays in its bag.
+        let mut done = store.tagged("Todo", "Todo").unwrap().into_iter().find(|(f, _)| f["title"] == "Vom Handy").unwrap().0;
+        done.insert("tags".into(), "Todo erledigt".into());
+        store.update_in_wiki("Todo", done).unwrap();
+        assert_eq!(store.bag_tiddlers("mws-handy").unwrap()["Vom Handy"].0["tags"], "Todo erledigt");
+        assert!(!store.bag_tiddlers(&own).unwrap().contains_key("Vom Handy"));
+        // A read-only shared bag is not written: the change goes into the own bag on top.
+        store.put_bag(&BagInfo { name: "glossar".into(), readonly: true, ..Default::default() }).unwrap();
+        let mut shared = f(&[("title", "Geteilt"), ("tags", "Todo erledigt"), ("text", "")]);
+        shared.insert("x".into(), "y".into());
+        store.update_in_wiki("Todo", shared).unwrap();
+        assert_eq!(store.bag_tiddlers(&own).unwrap()["Geteilt"].0["tags"], "Todo erledigt");
+
+        assert!(store.delete_from_wiki("Todo", &mine).unwrap());
+        assert!(store.delete_from_wiki("Todo", "Vom Handy").unwrap());
+        assert!(!store.delete_from_wiki("Todo", "Geteilt").unwrap(), "the shared copy still shows");
+        let left: Vec<String> = store.tagged("Todo", "Todo").unwrap().into_iter().map(|(f, _)| f["title"].clone()).collect();
+        assert_eq!(left, ["Geteilt"]);
     }
 
     fn recipe(store: &Store, name: &str, proj: &Path, target: Target) -> Recipe {

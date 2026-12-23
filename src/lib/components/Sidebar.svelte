@@ -17,6 +17,7 @@
   import { web } from '../state/web.svelte';
   import WebTabs from './WebTabs.svelte';
   import Settings from './Settings.svelte';
+  import TodoList from './TodoList.svelte';
   import { t, tn, loc } from '../i18n/index.svelte';
 
   const homeEntry = $derived<Entry>({
@@ -115,6 +116,8 @@
     <Settings onclose={() => web.closeSettings()} />
   {:else if web.side === 'web'}
     <WebTabs />
+  {:else if web.side === 'todo'}
+    <TodoList />
   {:else}
 
   <div class="grp" style:--g="212">

@@ -426,6 +426,12 @@ export interface Backend {
   wikiSearch(query: string): Promise<WikiHit[]>;
   /** A snippet, note or card dropped onto a wiki: a tiddler in its own bag; returns the title. */
   wikiAddTiddler(name: string, fields: Record<string, string>): Promise<string>;
+  /** The wiki's tiddlers (as it shows them) with this tag, each with the bag it lives in (the to-do list). */
+  wikiTagged(name: string, tag: string): Promise<{ fields: Record<string, string>; bag: string }[]>;
+  /** A tiddler changed in brausa: into the bag it lives in if writable, else the wiki's own bag. */
+  wikiUpdateTiddler(name: string, fields: Record<string, string>): Promise<void>;
+  /** Out of every writable bag of the wiki; false if a read-only shared bag still has it. */
+  wikiDeleteTiddler(name: string, title: string): Promise<boolean>;
   resolveOverlay(title: string, bag: string, how: OverlayResolution): Promise<void>;
   /** [name, version] of the plugins brausa bundles. */
   wikiPlugins(): Promise<[string, string][]>;
