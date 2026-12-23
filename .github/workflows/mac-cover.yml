@@ -1,0 +1,43 @@
+name: Mac cover test
+
+# brausa coming and going from the menu-bar icon, many times, quickly and slowly, with full
+# screen in between, on a real macOS runner. Fails if the window ends up invisible, covering
+# the screen or without its title bar buttons (see selftest in src-tauri/src/tray.rs).
+on:
+  pull_request:
+    paths:
+      - 'src-tauri/src/tray.rs'
+      - 'src-tauri/src/screen.rs'
+      - '.github/workflows/mac-cover.yml'
+  workflow_dispatch:
+
+jobs:
+  cover:
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Build
+        working-directory: src-tauri
+        run: cargo build --features tauri/custom-protocol
+      - name: Come and go 64 times
+        working-directory: src-tauri
+        run: |
+          BRAUSA_COVER_SELFTEST=64 ./target/debug/brausa &
+          pid=$!
+          for i in $(seq 1 180); do
+            if ! kill -0 $pid 2>/dev/null; then break; fi
+            sleep 1
+          done
+          if kill -0 $pid 2>/dev/null; then echo "brausa did not finish"; kill $pid; exit 1; fi
+          wait $pid

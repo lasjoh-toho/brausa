@@ -21,8 +21,8 @@ export interface Pending {
 
 class Launcher {
   tabs = $state<LauncherTab[]>(store.get('launcherTabs', []));
-  /** The launcher strip under the toolbar is shown (the sidebar's "Programme" button). */
-  open = $state<boolean>(store.get('launcherOpen', false));
+  /** The launcher strip under the toolbar is shown (the sidebar's "Programme" button). Always closed at start. */
+  open = $state(false);
   /** The stack spread over the work area: 'all', 'cat:<function>' or 'tab:<id>' (null: none). */
   spread = $state<string | null>(null);
   /** Screen point the spread icons fly out from (the stack's centre). */
@@ -36,7 +36,6 @@ class Launcher {
   toggle(open = !this.open) {
     this.open = open;
     if (!open) this.spread = null;
-    store.set('launcherOpen', open);
   }
 
   /** Spread a stack (again: fold it back). `from` is the stack's element, where the icons fly out from. */

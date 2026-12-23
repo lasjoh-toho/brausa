@@ -1160,6 +1160,11 @@ pub fn run() {
             if let Err(e) = tray::setup(app) {
                 eprintln!("brausa: no tray icon: {e}");
             }
+            // CI on macOS: come and go many times, then check the window (see tray.rs).
+            #[cfg(desktop)]
+            if let Some(n) = std::env::var("BRAUSA_COVER_SELFTEST").ok().and_then(|v| v.parse().ok()) {
+                tray::selftest(app.handle(), n);
+            }
             let dir = app.path().app_data_dir()?;
             let reg = Registry::open(&dir)?;
             // Folders that were projects before projects became free collections.
