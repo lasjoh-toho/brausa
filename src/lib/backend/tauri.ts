@@ -377,6 +377,7 @@ export class TauriBackend implements Backend {
       listen<{ tab: number; title: string }>('web-title', (ev) => cb({ kind: 'title', ...ev.payload })),
       listen<{ site: string; selector: string }>('web-hide', (ev) => cb({ kind: 'hide', ...ev.payload })),
       listen('web-tabs', () => cb({ kind: 'tabs' })),
+      listen<string>('web-key', (ev) => cb({ kind: 'key', key: ev.payload })),
       listen<{ url: string; path: string | null; success: boolean }>('web-download', (ev) => cb({ kind: 'download', ...ev.payload })),
       listen<{ path: string; wiki: string | null; error: string | null }>('wiki-saved', (ev) => cb({ kind: 'saved', ...ev.payload })),
       listen<string>('web-newtab', (ev) => cb({ kind: 'newtab', url: ev.payload })),

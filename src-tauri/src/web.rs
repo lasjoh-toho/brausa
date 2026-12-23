@@ -265,6 +265,9 @@ impl Web {
                     if q.contains_key("tabs") {
                         let _ = nav_tab.emit("web-tabs", ());
                     }
+                    if let Some(k) = q.get("key") {
+                        let _ = nav_tab.emit("web-key", k.clone());
+                    }
                     if let (Some(sel), Some(site)) = (q.get("hide"), q.get("site")) {
                         let _ = nav_tab.emit("web-hide", Hide { site: site.clone(), selector: sel.clone() });
                     }

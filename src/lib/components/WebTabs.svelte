@@ -1,9 +1,11 @@
 <script lang="ts">
   /**
-   * The sidebar's "Web" side (ideas from the Search browser): workspaces, each
-   * with its own tabs, cookies and sign-ins, and its tabs as a vertical list.
-   * Tabs not shown for a while sleep (their page leaves memory) and load again
-   * when clicked; a tab can be kept awake.
+   * The sidebar's "Web" side, built after the Search browser: pinned pages as
+   * letter squares at the top, below them the open tabs of this workspace (only
+   * open tabs: the history is the clock in the web panel), "+ New tab", and at
+   * the bottom the workspaces, each with its own tabs, cookies and sign-ins.
+   * A page opens in one tab only. Tabs not shown for a while sleep (their page
+   * leaves memory) and load again when clicked; drag a tab to sort it.
    */
   import { tick } from 'svelte';
   import { web } from '../state/web.svelte';
@@ -15,7 +17,6 @@
 
   /** A tab's mark: the first letter of its site (Search shows favicons as letters, too). */
   const letter = (url: string) => (siteOf(url).replace(/^(m|mobile|de|en)\./, '')[0] ?? '·').toUpperCase();
-  const initial = (n: string) => (n.trim()[0] ?? '·').toUpperCase();
   /** A colour per workspace. */
   const hue = (i: number) => [212, 150, 28, 280, 340, 190, 95][i % 7];
   const asleep = $derived(web.tabs.filter((x) => x.asleep && x.url).length);
@@ -26,7 +27,32 @@
   let naming = $state<string | null>(null);
   let name = $state('');
 
-  const shown = $derived(filterTabs(web.spaceTabs, query));
+  const pinned = $derived(web.spaceTabs.filter((x) => x.pinned));
+  const shown = $derived(filterTabs(query ? web.spaceTabs : web.spaceTabs.filter((x) => !x.pinned), query));
+
+  /** Dragging a tab to sort it: the tab dragged and the row it would land before. */
+  let dragId = $state<number | null>(null);
+  let overId = $state<number | null | 'end'>(null);
+  function dragStart(e: DragEvent, id: number) {
+    dragId = id;
+    e.dataTransfer?.setData('text/plain', String(id));
+    if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+  }
+  function dragOver(e: DragEvent, id: number | 'end') {
+    if (dragId === null) return;
+    e.preventDefault();
+    overId = id;
+  }
+  function drop(e: DragEvent, pin: boolean) {
+    e.preventDefault();
+    if (dragId !== null) {
+      const tab = web.tabs.find((x) => x.id === dragId);
+      // Onto the squares: pinned; from the squares into the list: unpinned.
+      if (tab && !!tab.pinned !== pin) web.togglePin(dragId);
+      if (!pin) web.moveTab(dragId, overId === 'end' || overId === null ? null : overId);
+    }
+    dragId = overId = null;
+  }
   const spaceName = (id: string, n: string) => (id ? n : n || t('webpane.firstSpace'));
 
   // ⌘K (also from inside a page): put the cursor in the search.
@@ -60,45 +86,49 @@
 </script>
 
 <div class="webtabs">
-  <!-- Workspaces as small letter squares (as in Search), each in its own colour. -->
-  <div class="spaces">
-    {#each web.spaces as s, i (s.id)}
-      {#if naming === s.id}
-        <!-- svelte-ignore a11y_autofocus -->
-        <input class="name" bind:value={name} autofocus placeholder={t('webpane.spaceName')} onblur={finishNaming} onkeydown={(e) => (e.key === 'Enter' ? finishNaming() : e.key === 'Escape' && (naming = null))} />
-      {:else}
-        <button
-          class="space"
-          class:on={s.id === web.space}
-          style:--h={hue(i)}
-          onclick={() => web.switchSpace(s.id)}
-          ondblclick={() => startNaming(s.id, spaceName(s.id, s.name))}
-          title={spaceName(s.id, s.name) + ' – ' + t('webpane.spaceTitle')}>{initial(spaceName(s.id, s.name))}</button
-        >
-      {/if}
-    {/each}
-    {#if naming === '__new'}
-      <!-- svelte-ignore a11y_autofocus -->
-      <input class="name" bind:value={name} autofocus placeholder={t('webpane.spaceName')} onblur={finishNaming} onkeydown={(e) => (e.key === 'Enter' ? finishNaming() : e.key === 'Escape' && (naming = null))} />
-    {:else}
-      <button class="space add" onclick={() => startNaming('__new', '')} title={t('webpane.newSpace')} aria-label={t('webpane.newSpace')}><Icon name="plus" size={12} /></button>
-    {/if}
-  </div>
-  <div class="spacehead">
-    <span>{spaceName(web.space, web.spaces.find((x) => x.id === web.space)?.name ?? '')}</span>
-    {#if web.space}
-      <button onclick={() => web.removeSpace(web.space)} title={t('webpane.removeSpace')} aria-label={t('webpane.removeSpace')}><Icon name="x" size={10} /></button>
-    {/if}
-  </div>
-
   <div class="find">
     <Icon name="search" size={12} />
     <input bind:this={input} bind:value={query} placeholder={t('webpane.findTabs')} onkeydown={key} />
   </div>
 
-  <div class="list" role="list">
+  <!-- Pinned pages: letter squares, as in Search. Drop a tab here to pin it. -->
+  <div class="pins" role="list" class:target={dragId !== null} ondragover={(e) => dragId !== null && e.preventDefault()} ondrop={(e) => drop(e, true)}>
+    {#each pinned as tab (tab.id)}
+      <button
+        class="pin"
+        class:on={tab.id === web.activeTab && !web.home}
+        class:asleep={tab.asleep}
+        draggable="true"
+        ondragstart={(e) => dragStart(e, tab.id)}
+        ondragend={() => (dragId = overId = null)}
+        onclick={() => web.switchTab(tab.id)}
+        oncontextmenu={(e) => (e.preventDefault(), web.togglePin(tab.id))}
+        title={(tab.title || tab.url) + ' – ' + t('webpane.unpinHint')}>{letter(tab.url)}</button
+      >
+    {:else}
+      {#if dragId !== null}<span class="pinhint">{t('webpane.pinHint')}</span>{/if}
+    {/each}
+  </div>
+
+  <div class="section">
+    <span>{t('webpane.openTabs')}</span>
+    <span>{web.spaceTabs.filter((x) => !x.pinned).length}</span>
+  </div>
+  <div class="list" role="list" ondragover={(e) => dragOver(e, 'end')} ondrop={(e) => drop(e, false)}>
     {#each shown as tab (tab.id)}
-      <div class="tab" class:on={tab.id === web.activeTab && !web.home} class:asleep={tab.asleep} role="listitem">
+      <div
+        class="tab"
+        class:on={tab.id === web.activeTab && !web.home}
+        class:asleep={tab.asleep}
+        class:over={overId === tab.id && dragId !== tab.id}
+        role="listitem"
+        draggable="true"
+        ondragstart={(e) => dragStart(e, tab.id)}
+        ondragend={() => (dragId = overId = null)}
+        ondragover={(e) => (e.stopPropagation(), dragOver(e, tab.id))}
+        ondrop={(e) => (e.stopPropagation(), drop(e, false))}
+        onauxclick={(e) => e.button === 1 && web.closeTab(tab.id)}
+      >
         <button class="pick" onclick={() => web.switchTab(tab.id)} title={tab.asleep ? t('webpane.asleep') : tab.url}>
           <span class="fav">{tab.local ? '⌂' : letter(tab.url)}</span>
           <span class="title">{tab.title || (tab.url ? shortUrl(tab.url) : t('webpane.home'))}</span>
@@ -107,6 +137,9 @@
           {#if !tab.asleep && tab.id !== web.activeTab}
             <button onclick={() => web.sleepTab(tab.id)} title={t('webpane.sleepTab')} aria-label={t('webpane.sleepTab')}><Icon name="moon" size={11} /></button>
           {/if}
+          {#if !tab.local && tab.url}
+            <button onclick={() => web.togglePin(tab.id)} title={t('webpane.pinTab')} aria-label={t('webpane.pinTab')}><Icon name="star" size={11} /></button>
+          {/if}
           <button class:on={tab.awake} onclick={() => web.toggleAwake(tab.id)} title={tab.awake ? t('webpane.keptAwake') : t('webpane.keepAwake')} aria-label={t('webpane.keepAwake')}><Icon name="eye" size={11} /></button>
           <button onclick={() => web.closeTab(tab.id)} title={t('webpane.closeTab')} aria-label={t('webpane.closeTab')}><Icon name="x" size={11} /></button>
         </span>
@@ -114,13 +147,35 @@
     {:else}
       {#if query}<p class="none">{t('webpane.nothingFound')}</p>{/if}
     {/each}
-    <button class="newtab" onclick={() => web.newTab()}><Icon name="plus" size={11} />{t('webpane.newTab')}</button>
+    <button class="newtab" class:over={overId === 'end' && dragId !== null} onclick={() => web.newTab()}><Icon name="plus" size={11} />{t('webpane.newTab')}<span class="kbd">⌘T</span></button>
   </div>
 
   <div class="foot">
     {#if asleep}
       <p class="sleeping"><Icon name="moon" size={11} />{tn('webpane.sleeping', asleep)}</p>
     {/if}
+    <!-- Workspaces at the bottom, each in its own colour (double click renames). -->
+    <div class="spaces" title={t('webpane.spaceTitle')}>
+      {#each web.spaces as s, i (s.id)}
+        {#if naming === s.id}
+          <!-- svelte-ignore a11y_autofocus -->
+          <input class="name" bind:value={name} autofocus placeholder={t('webpane.spaceName')} onblur={finishNaming} onkeydown={(e) => (e.key === 'Enter' ? finishNaming() : e.key === 'Escape' && (naming = null))} />
+        {:else}
+          <span class="space" class:on={s.id === web.space} style:--h={hue(i)}>
+            <button onclick={() => web.switchSpace(s.id)} ondblclick={() => startNaming(s.id, spaceName(s.id, s.name))}><i></i>{spaceName(s.id, s.name)}</button>
+            {#if s.id && s.id === web.space}
+              <button class="x" onclick={() => web.removeSpace(s.id)} title={t('webpane.removeSpace')} aria-label={t('webpane.removeSpace')}><Icon name="x" size={9} /></button>
+            {/if}
+          </span>
+        {/if}
+      {/each}
+      {#if naming === '__new'}
+        <!-- svelte-ignore a11y_autofocus -->
+        <input class="name" bind:value={name} autofocus placeholder={t('webpane.spaceName')} onblur={finishNaming} onkeydown={(e) => (e.key === 'Enter' ? finishNaming() : e.key === 'Escape' && (naming = null))} />
+      {:else}
+        <button class="addspace" onclick={() => startNaming('__new', '')} title={t('webpane.newSpace')} aria-label={t('webpane.newSpace')}><Icon name="plus" size={11} /></button>
+      {/if}
+    </div>
   </div>
 </div>
 
@@ -132,58 +187,110 @@
     padding-top: 10px;
     min-height: 100%;
   }
-  .spaces {
+  .pins {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+    border-radius: 9px;
   }
-  .space {
+  .pins.target {
+    min-height: 36px;
+    outline: 1px dashed var(--line);
+  }
+  .pin {
     display: grid;
     place-items: center;
-    width: 30px;
-    height: 30px;
-    border-radius: 8px;
-    font-size: 12px;
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    font-size: 13px;
     font-weight: 600;
     color: var(--fg-faint);
     background: color-mix(in srgb, var(--fg) 5%, transparent);
   }
-  .space:hover {
+  .pin:hover {
     background: color-mix(in srgb, var(--fg) 9%, transparent);
   }
-  .space.on {
-    color: #fff;
-    background: hsl(var(--h) 62% 52%);
+  .pin.on {
+    color: var(--fg);
+    background: color-mix(in srgb, var(--fg) 12%, transparent);
   }
-  .space.add {
-    background: none;
+  .pin.asleep {
+    opacity: 0.6;
   }
-  .name {
-    width: 130px;
-    padding: 4px 8px;
-    font-size: 12px;
-    border-radius: 8px;
+  .pinhint {
+    padding: 9px 8px;
+    font-size: 11.5px;
+    color: var(--fg-faint);
   }
-  .spacehead {
+  .section {
     display: flex;
-    align-items: center;
-    gap: 4px;
-    margin: 4px 2px 0;
+    justify-content: space-between;
+    margin: 6px 4px 0;
     font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--fg-faint);
   }
-  .spacehead button {
-    display: inline-flex;
-    padding: 2px;
-    border-radius: 4px;
-    color: var(--fg-faint);
-    opacity: 0;
+  .tab.over,
+  .newtab.over {
+    box-shadow: inset 0 2px 0 var(--accent);
   }
-  .spacehead:hover button {
+  .kbd {
+    margin-left: auto;
+    font-size: 10.5px;
+    opacity: 0.7;
+  }
+  .spaces {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+  }
+  .space {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+  }
+  .space button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    font-size: 11.5px;
+    color: var(--fg-faint);
+  }
+  .space i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: hsl(var(--h) 62% 52%);
+    opacity: 0.6;
+  }
+  .space.on {
+    background: color-mix(in srgb, var(--fg) 7%, transparent);
+  }
+  .space.on button {
+    color: var(--fg);
+  }
+  .space.on i {
     opacity: 1;
+  }
+  .space .x {
+    padding: 3px 6px 3px 0;
+  }
+  .addspace {
+    display: inline-flex;
+    padding: 4px;
+    border-radius: 6px;
+    color: var(--fg-faint);
+  }
+  .name {
+    width: 130px;
+    padding: 3px 8px;
+    font-size: 12px;
+    border-radius: 8px;
   }
   .find {
     display: flex;

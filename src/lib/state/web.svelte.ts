@@ -15,7 +15,7 @@ import { drag, type DropHit } from './drag.svelte';
 import type { Entry } from '../core/types';
 import type { NoteCard } from '../core/map';
 import { addVisit, setTitle, toggleBookmark, toUrl, type WebLibrary, type WebPage } from '../core/web';
-import { addHidden, clearHidden, hiddenOn, keepable, newSpaceId, siteOf, sleepers, type HiddenRules, type TabLike, type WebSpace } from '../core/webtabs';
+import { addHidden, clearHidden, dedupe, hiddenOn, keepable, moveTab, newSpaceId, sameUrl, siteOf, sleepers, type HiddenRules, type TabLike, type WebSpace } from '../core/webtabs';
 
 export { toUrl };
 
@@ -61,7 +61,8 @@ class WebState {
   /** Open tabs of all workspaces; the panel shows the active one. Awake tabs keep their page
    *  (own webview), sleeping ones load it again when shown. Kept for the next start (asleep). */
   tabs = $state<WebTab[]>(
-    store.get<Pick<WebTab, 'id' | 'url' | 'title' | 'space' | 'awake'>[]>('webTabs', []).map((t) => ({ ...t, local: null, asleep: true, used: 0 }))
+    // Copies of one page (they piled up when a wiki was opened after each start) go.
+    dedupe(store.get<Pick<WebTab, 'id' | 'url' | 'title' | 'space' | 'awake' | 'pinned'>[]>('webTabs', []).map((t) => ({ ...t, local: null, asleep: true, used: 0 })))
   );
   activeTab = $state(0);
   private tabSeq = Math.max(0, ...this.tabs.map((t) => t.id));
@@ -153,6 +154,48 @@ class WebState {
     const next = others[Math.min(Math.max(i, 0), others.length - 1)];
     if (next) this.switchTab(next.id);
     else this.newTab();
+  }
+
+  /** ⌘T: a new tab; ⌘W: the tab on screen closes. */
+  key(k: string) {
+    if (k === 't') this.newTab();
+    else if (k === 'w' && this.tab) this.closeTab(this.tab.id);
+  }
+
+  /** A page that is open in a tab of this workspace already: that tab comes up (true). */
+  private adopt(url: string): boolean {
+    const there = this.spaceTabs.find((x) => sameUrl(x.url, url));
+    if (!there) return false;
+    if (there.id !== this.activeTab || this.home || this.mode !== 'web') {
+      this.activeTab = -1;
+      this.switchTab(there.id);
+    }
+    return true;
+  }
+
+  /** A page opened from elsewhere in brausa (a wiki, a link on the map, the speed dial):
+   *  its tab if it is open already, else the tab on screen when it shows nothing, else a new tab. */
+  async openPage(url: string) {
+    this.listOpen = null;
+    this.local = null;
+    if (this.adopt(url)) return;
+    const cur = this.tab;
+    if (cur && cur.url && !this.home) this.newTabFor('');
+    await this.show(url);
+  }
+
+  /** Pins a tab (a square at the top, kept for good) or unpins it. */
+  togglePin(id: number) {
+    const tab = this.tabs.find((x) => x.id === id);
+    if (!tab) return;
+    tab.pinned = !tab.pinned;
+    this.saveTabs();
+  }
+
+  /** Drag in the tab list: `id` goes in front of `before` (to the end with null). */
+  moveTab(id: number, before: number | null) {
+    this.tabs = moveTab(this.tabs, id, before);
+    this.saveTabs();
   }
 
   /** Lets a tab sleep now: its page leaves memory and loads again when shown. */
@@ -327,6 +370,7 @@ class WebState {
       return;
     }
     if (e.kind === 'tabs') return this.showTabs(true);
+    if (e.kind === 'key') return this.key(e.key);
     if (e.kind === 'nav') {
       if (e.url !== this.url) this.title = '';
       this.url = e.url;
@@ -347,7 +391,9 @@ class WebState {
       this.edit(this.visitScope, (l) => ({ history: setTitle(l.history, this.url, e.title), bookmarks: setTitle(l.bookmarks, this.url, e.title) }));
     }
     else if (e.kind === 'download') void this.downloaded(e.path, e.success);
-    else if (e.kind === 'newtab') this.newTab(e.url);
+    else if (e.kind === 'newtab') {
+      if (!this.adopt(e.url)) this.newTab(e.url);
+    }
     else if (e.kind === 'fullscreen') this.toggleFullscreen();
     else if (e.kind === 'saved') {
       if (e.error) app.toast(t('web.wikiSaveFailed', { error: e.error }), true);
@@ -406,8 +452,7 @@ class WebState {
 
   /** Open a page from the list. */
   async pick(url: string) {
-    this.listOpen = null;
-    await this.go(url);
+    await this.openPage(toUrl(url));
   }
 
   /** Two areas at most (see panels): the other panels close. */
@@ -438,9 +483,11 @@ class WebState {
     return app.cwd || null;
   }
 
+  /** The address bar: the tab on screen goes there (on the speed dial, an open tab of that page comes up). */
   async go(input: string) {
     const url = toUrl(input);
     this.local = null;
+    if ((!this.tab || this.home) && this.adopt(url)) return;
     await this.show(url);
   }
 
@@ -619,14 +666,21 @@ class WebState {
     const d = store.get<ScriptDecisions>('htmlScripts', { files: {}, dirs: {} });
     const wiki = await app.backend.isTiddlyWiki(path).catch(() => false);
     const scripts = decisionFor(d, path) ?? wiki;
-    await this.serveLocal(root, path, scripts);
+    await this.serveLocal(root, path, scripts, true);
   }
 
-  private async serveLocal(root: string, file: string, scripts: boolean) {
+  private async serveLocal(root: string, file: string, scripts: boolean, fromElsewhere = false) {
     try {
       const base = await app.backend.webServe(root, scripts);
+      const url = base + file.slice(root.length + 1).split(/[\\/]/).map(encodeURIComponent).join('/');
+      // Opened from brausa (a wiki, a file): its tab if open already, else a tab of its own.
+      if (fromElsewhere) {
+        this.listOpen = null;
+        if (this.adopt(url)) return;
+        if (this.tab?.url && !this.home) this.newTabFor('');
+      }
       this.local = { root, file, scripts };
-      await this.show(base + file.slice(root.length + 1).split(/[\\/]/).map(encodeURIComponent).join('/'));
+      await this.show(url);
       this.local = { root, file, scripts };
     } catch (e) {
       app.toast(String(e).replace(/^Error: /, ''), true);
