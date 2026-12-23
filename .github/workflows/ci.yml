@@ -1,10 +1,12 @@
 name: CI
 
+# Sparsam (Jo, 2026-12-21: GitHub-Minuten kosten Geld, Mac-Minuten zählen zehnfach): Tests (nur Linux) bei
+# jedem PR, ein neuer Push bricht den alten Lauf ab. Die Installer (macOS, Windows, Linux) baut nur das Release.
 on:
   push:
-    branches: [main]
     tags: ['v*']
   pull_request:
+    paths-ignore: ['docs/**', '**/*.md']
   # Release button: Actions → CI → "Run workflow" with a version like v0.2.0.
   # Creates the tag on the chosen commit, then builds and attaches installers.
   workflow_dispatch:
@@ -12,6 +14,10 @@ on:
       version:
         description: 'Version tag to release, e.g. v0.2.0'
         required: true
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   web:
@@ -75,8 +81,8 @@ jobs:
   # Installer for all three platforms (also on PRs, so macOS/Windows breakage shows up before merge).
   bundle:
     needs: [web, rust, release]
-    # Run even though `release` is skipped on PRs and branch pushes.
-    if: ${{ !failure() && !cancelled() }}
+    # Installer nur beim Release (Mac-Minuten zählen bei GitHub zehnfach).
+    if: ${{ needs.release.result == 'success' }}
     permissions:
       contents: write # needed to attach installers to a GitHub Release
     strategy:
