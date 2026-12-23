@@ -242,14 +242,10 @@
   {/if}
 
   {#if app.view !== 'board' && app.view !== 'start'}
-    <div class="seg mode" role="radiogroup" aria-label={t('toolbar.mode')}>
-      <button class="btn" class:on={!app.recursive} role="radio" aria-checked={!app.recursive} onclick={() => app.recursive && app.setRecursive(false)} title={t('toolbar.modeFolderHint')}>
-        <Icon name="folder" size={19} /><span class="lbl">{t('toolbar.modeFolder')}</span>
-      </button>
-      <button class="btn" class:on={app.recursive} role="radio" aria-checked={app.recursive} onclick={() => !app.recursive && app.setRecursive(true)} title={t('toolbar.streamHint')}>
-        <Icon name="stream" size={19} /><span class="lbl">{t('toolbar.modeFlat')}</span>
-      </button>
-    </div>
+    <!-- One switch: on = every file of the subfolders in one flat list. -->
+    <button class="btn mode flat" class:on={app.recursive} aria-pressed={app.recursive} onclick={() => app.setRecursive(!app.recursive)} title={t('toolbar.streamHint')}>
+      <Icon name="stream" size={19} /><span class="lbl">{t('toolbar.modeFlat')}</span>
+    </button>
     <label class="btn types" class:on={!!app.typeFilter || (app.showSystem && app.systemAllowed) || app.contentSearch || app.noDupes} title={t('toolbar.typeHint')}>
       <span class="icon-only"><Icon name={app.contentSearch ? 'search' : 'filter'} size={16} /></span>
       {#if app.contentSearch}
@@ -454,8 +450,12 @@
   .toolbar .seg[role='tablist'] :global(.btn) {
     padding: 0 4px;
   }
-  .toolbar .seg.mode :global(.btn) {
-    padding: 0 7px 0 5px;
+  .flat {
+    padding: 0 8px 0 5px;
+  }
+  .flat.on {
+    color: var(--accent);
+    background: var(--accent-soft);
   }
   .crumbs {
     flex: 1;
@@ -583,7 +583,7 @@
     font-size: 11px;
     color: var(--fg-faint);
   }
-  .mode .btn {
+  .mode {
     gap: 5px;
   }
   /* macOS: without the sidebar the window buttons sit over the toolbar. */
