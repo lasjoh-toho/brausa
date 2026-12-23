@@ -82,7 +82,7 @@ class WikiState {
   async openStory(name: string) {
     const r = this.recipes.find((x) => x.name === name);
     // "In the URL": the wiki at its web address, it saves itself there.
-    if (r?.web && (await this.saveModeOf(name)) === 'url') return web.go(r.web.url);
+    if (r?.web && (await this.saveModeOf(name)) === 'url') return web.openPage(r.web.url);
     if (r?.web) {
       // A MultiWikiServer wiki syncs both ways; any other web wiki brings what is new there.
       if (await app.backend.wikiMwsLinked(name).catch(() => false)) await this.mwsSync(name, true);

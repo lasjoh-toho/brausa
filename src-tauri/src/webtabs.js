@@ -44,10 +44,13 @@
   addEventListener(
     'keydown',
     (e) => {
-      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
+      if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
+      const k = e.key.toLowerCase();
+      // ⌘T new tab, ⌘W close the tab (as in a browser).
+      if (k === 'k' || k === 't' || k === 'w') {
         e.preventDefault();
         e.stopPropagation();
-        location.href = 'http://brausa-newtab.invalid/?tabs=1';
+        location.href = 'http://brausa-newtab.invalid/?' + (k === 'k' ? 'tabs=1' : 'key=' + k);
       }
     },
     true

@@ -72,7 +72,12 @@
     window.addEventListener('resize', measure);
     // ⌘K / Ctrl+K: the tab list with its search (inside a page, webtabs.js asks for it).
     const findTabs = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k' && web.open) {
+      const k = e.key.toLowerCase();
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && (k === 't' || k === 'w') && web.open && web.mode === 'web' && !(e.target instanceof HTMLInputElement)) {
+        e.preventDefault();
+        return web.key(k);
+      }
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && k === 'k' && web.open) {
         e.preventDefault();
         if (web.fullscreen) tabsOpen = true;
         else web.showTabs(true);

@@ -59,6 +59,8 @@ export type WebEvent =
   | { kind: 'hide'; site: string; selector: string }
   /** ⌘K in the page: the tab list. */
   | { kind: 'tabs' }
+  /** ⌘T / ⌘W in the page. */
+  | { kind: 'key'; key: string }
   | { kind: 'download'; url: string; path: string | null; success: boolean }
   /** A page saved itself (a TiddlyWiki); `wiki`: the folder wiki it showed. */
   | { kind: 'saved'; path: string; wiki: string | null; error: string | null }

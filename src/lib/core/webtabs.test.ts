@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addHidden, clearHidden, filterTabs, hiddenOn, keepable, newSpaceId, siteOf, sleepers, type TabLike } from './webtabs';
+import { addHidden, clearHidden, dedupe, filterTabs, hiddenOn, keepable, moveTab, newSpaceId, sameUrl, siteOf, sleepers, type TabLike } from './webtabs';
 
 const tab = (id: number, used: number, more: Partial<TabLike> = {}): TabLike => ({ id, url: 'https://a.de/' + id, title: 'T' + id, space: '', asleep: false, used, ...more });
 
@@ -64,5 +64,29 @@ describe('tab list', () => {
 
   it('names new workspaces', () => {
     expect(newSpaceId(['', 'space1'])).toBe('space2');
+  });
+});
+
+describe('one tab per page', () => {
+  it('treats fragments and a final slash as the same page', () => {
+    expect(sameUrl('https://szen.io/Geschichte/#Start', 'https://szen.io/Geschichte')).toBe(true);
+    expect(sameUrl('https://szen.io/a', 'https://szen.io/b')).toBe(false);
+    expect(sameUrl('', '')).toBe(false);
+  });
+
+  it('drops copies of a page in the same workspace, keeps a pinned one', () => {
+    const tabs = [
+      tab(1, 0, { url: 'https://szen.io/Geschichte/' }),
+      tab(2, 0, { url: 'https://szen.io/Geschichte/#x', pinned: true }),
+      tab(3, 0, { url: 'https://szen.io/Geschichte/', space: 'space1' }),
+      tab(4, 0, { url: 'https://zeit.de' })
+    ];
+    expect(dedupe(tabs).map((t) => t.id)).toEqual([2, 3, 4]);
+  });
+
+  it('moves tabs', () => {
+    const tabs = [tab(1, 0), tab(2, 0), tab(3, 0)];
+    expect(moveTab(tabs, 3, 1).map((t) => t.id)).toEqual([3, 1, 2]);
+    expect(moveTab(tabs, 1, null).map((t) => t.id)).toEqual([2, 3, 1]);
   });
 });

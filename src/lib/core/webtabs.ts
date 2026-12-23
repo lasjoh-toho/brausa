@@ -20,6 +20,8 @@ export interface TabLike {
   used: number;
   /** Stays awake whatever the sleep setting says. */
   awake?: boolean;
+  /** Pinned: a square at the top of the list (as in Search), kept for good. */
+  pinned?: boolean;
 }
 
 /** Hidden elements: per site (host without www.) a list of CSS selectors. */
@@ -83,10 +85,38 @@ export function filterTabs<T extends TabLike>(tabs: T[], query: string): T[] {
 }
 
 /** Tabs worth keeping for the next start: web pages (a local site's address changes every run). */
-export function keepable<T extends TabLike & { local: unknown }>(tabs: T[]): Pick<TabLike, 'id' | 'url' | 'title' | 'space' | 'awake'>[] {
+export function keepable<T extends TabLike & { local: unknown }>(tabs: T[]): Pick<TabLike, 'id' | 'url' | 'title' | 'space' | 'awake' | 'pinned'>[] {
   return tabs
     .filter((t) => !t.local && /^https?:\/\//.test(t.url) && !/^https?:\/\/127\.0\.0\.1[:/]/.test(t.url))
-    .map(({ id, url, title, space, awake }) => ({ id, url, title, space, ...(awake ? { awake } : {}) }));
+    .map(({ id, url, title, space, awake, pinned }) => ({ id, url, title, space, ...(awake ? { awake } : {}), ...(pinned ? { pinned } : {}) }));
+}
+
+/** The same page: equal but for the #fragment (a TiddlyWiki writes its story there) and a final slash. */
+export function sameUrl(a: string, b: string): boolean {
+  const norm = (u: string) => u.split('#')[0].replace(/\/+$/, '');
+  return !!a && !!b && norm(a) === norm(b);
+}
+
+/** One tab per page and workspace: later copies go (a pinned one is kept first). */
+export function dedupe<T extends TabLike>(tabs: T[]): T[] {
+  const sorted = [...tabs].sort((x, y) => Number(!!y.pinned) - Number(!!x.pinned));
+  const keep = new Set<number>();
+  const seen: T[] = [];
+  for (const t of sorted) {
+    if (t.url && seen.some((s) => s.space === t.space && sameUrl(s.url, t.url))) continue;
+    seen.push(t);
+    keep.add(t.id);
+  }
+  return tabs.filter((t) => keep.has(t.id));
+}
+
+/** Moves tab `id` in front of tab `before` (to the end with null). */
+export function moveTab<T extends TabLike>(tabs: T[], id: number, before: number | null): T[] {
+  const tab = tabs.find((t) => t.id === id);
+  if (!tab || id === before) return tabs;
+  const rest = tabs.filter((t) => t.id !== id);
+  const i = before === null ? rest.length : rest.findIndex((t) => t.id === before);
+  return [...rest.slice(0, i < 0 ? rest.length : i), tab, ...rest.slice(i < 0 ? rest.length : i)];
 }
 
 /** A new workspace id (letters and digits; also its folder name). */
