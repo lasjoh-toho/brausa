@@ -2,6 +2,7 @@
   import { panels } from '../state/panels.svelte';
   import CoverExit from './CoverExit.svelte';
   import AppGlyph from './AppGlyph.svelte';
+  import SearchWeb from './SearchWeb.svelte';
   import { launcher } from '../state/launcher.svelte';
   import { updates } from '../state/updates.svelte';
   import { app } from '../state/app.svelte';
@@ -90,7 +91,39 @@
     searchEl?.focus();
   }
 
+  /** Under the search field after Return: search engines, then (Return again) the history. */
+  let webMenu = $state<'engines' | 'history' | null>(null);
+  let webPick = $state(-1);
+  let searchWeb: SearchWeb | undefined = $state();
+  $effect(() => {
+    web.searchMenu = webMenu !== null;
+  });
+  // Typing more words starts the history list from its top again.
+  $effect(() => {
+    void app.search;
+    if (webMenu === 'history') webPick = -1;
+  });
+
   function onSearchKey(e: KeyboardEvent) {
+    if (app.searchMode === 'filter' && webMenu && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      const n = searchWeb?.count() ?? 0;
+      if (n) webPick = e.key === 'ArrowDown' ? Math.min(n - 1, webPick + 1) : Math.max(webMenu === 'engines' ? -1 : 0, webPick - 1);
+      return;
+    }
+    if (e.key === 'Enter' && app.searchMode === 'filter' && app.search.trim()) {
+      e.preventDefault();
+      if (!webMenu) return void ((webMenu = 'engines'), (webPick = -1));
+      if (!searchWeb?.enter()) {
+        webMenu = 'history';
+        webPick = -1;
+      }
+      return;
+    }
+    if (e.key === 'Escape' && webMenu) {
+      webMenu = null;
+      return;
+    }
     if (e.key === 'Enter' && app.searchMode === 'select') {
       const n = app.selectPattern(app.search);
       app.toast(t('toolbar.selected', { n }));
@@ -202,10 +235,14 @@
       bind:this={searchEl}
       bind:value={app.search}
       onkeydown={onSearchKey}
+      onblur={() => (webMenu = null)}
       placeholder={app.searchMode === 'select' ? t('toolbar.selectPlaceholder') : app.contentSearch ? t('toolbar.docsPlaceholder') : t('toolbar.searchPlaceholder')}
       spellcheck="false"
     />
     <button class="kbd" onclick={focusSearch} title={t('toolbar.clearSearch')} aria-label={t('toolbar.clearSearch')}>{modLabel}F</button>
+    {#if webMenu && app.search.trim()}
+      <SearchWeb bind:this={searchWeb} bind:pick={webPick} mode={webMenu} onpicked={(next) => (webMenu = next ?? null)} />
+    {/if}
   </div>
 
   <CoverExit />
@@ -490,6 +527,7 @@
   }
   /* Stands out from the bar: a light field with a frame (dark in dark modes). */
   .search {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 6px;

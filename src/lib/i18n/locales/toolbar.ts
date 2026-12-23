@@ -1,4 +1,6 @@
 export const de = {
+  webHistory: 'im Verlauf',
+  webHistoryNone: 'Nichts im Verlauf',
   mode: 'Ordner oder flach',
   modeFolder: 'Ordner',
   modeFlat: 'Flach',
@@ -59,6 +61,8 @@ export const de = {
 };
 
 export const en: typeof de = {
+  webHistory: 'in history',
+  webHistoryNone: 'Nothing in the history',
   mode: 'Folders or flat',
   modeFolder: 'Folders',
   modeFlat: 'Flat',

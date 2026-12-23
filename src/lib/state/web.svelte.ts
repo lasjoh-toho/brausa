@@ -45,6 +45,8 @@ class WebState {
   home = $state(true);
   /** Recent pages under the address bar while typing there. */
   suggest = $state(false);
+  /** Search engines or the history under brausa's search field (the native page must not cover them). */
+  searchMenu = $state(false);
   /** What the panel shows: web pages, or a document (PDF, text) from which snippets go onto the map. */
   mode = $state<'web' | 'doc'>('web');
   /** Simple built-in ad blocker (applies when the panel is created). */
