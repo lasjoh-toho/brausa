@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addHidden, clearHidden, filterTabs, hiddenOn, keepable, newSpaceId, siteOf, sleepers, type TabLike } from './webtabs';
+import { snippetFile } from './web';
 
 const tab = (id: number, used: number, more: Partial<TabLike> = {}): TabLike => ({ id, url: 'https://a.de/' + id, title: 'T' + id, space: '', asleep: false, used, ...more });
 
@@ -64,5 +65,20 @@ describe('tab list', () => {
 
   it('names new workspaces', () => {
     expect(newSpaceId(['', 'space1'])).toBe('space2');
+  });
+});
+
+describe('snippetFile', () => {
+  it('quotes marked text and links back to the page', () => {
+    const f = snippetFile({ kind: 'text', text: 'Erste Zeile\nzweite: Zeile', url: 'https://example.org/a', title: 'Beispiel' });
+    expect(f.name).toBe('Erste Zeile zweite Zeile.md');
+    expect(f.text).toBe('> Erste Zeile\n> zweite: Zeile\n\n[Beispiel](https://example.org/a)\n');
+  });
+  it('names long snippets after their first words and keeps links as links', () => {
+    const long = snippetFile({ kind: 'text', text: 'wort '.repeat(40), url: 'https://x.org', title: '' });
+    expect(long.name.length).toBeLessThanOrEqual(63);
+    expect(long.name.endsWith('wort.md')).toBe(true);
+    const link = snippetFile({ kind: 'link', text: 'Ein Link', href: 'https://y.org/b', url: 'https://x.org', title: 'X' });
+    expect(link.text).toBe('[Ein Link](https://y.org/b)\n\n[X](https://x.org)\n');
   });
 });

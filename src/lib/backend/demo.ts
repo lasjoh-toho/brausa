@@ -717,6 +717,9 @@ export class DemoBackend implements Backend {
   async webPeek() {
     return { y: 0, sel: false, drag: null };
   }
+  async webSaveText(): Promise<string> {
+    this.noWeb();
+  }
   async webFetchImage(): Promise<string> {
     this.noWeb();
   }

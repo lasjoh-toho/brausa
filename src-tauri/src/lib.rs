@@ -494,6 +494,12 @@ async fn web_fetch_image(url: String, dir: String) -> CmdResult<String> {
     .map_err(err)?
 }
 
+/// A snippet dragged out of the web panel onto a folder: a new text file there.
+#[tauri::command]
+async fn web_save_text(dir: String, name: String, text: String) -> CmdResult<String> {
+    web::save_text(Path::new(&dir), &name, &text).map(|p| p.to_string_lossy().to_string())
+}
+
 /// Find in the page of the web panel, with highlighting; returns hits and the current one.
 #[tauri::command]
 async fn web_find(app: AppHandle, query: String, dir: i32) -> CmdResult<serde_json::Value> {
@@ -1258,6 +1264,7 @@ pub fn run() {
             web_selection,
             web_collect_images,
             web_fetch_image,
+            web_save_text,
             web_find,
             web_drag_done,
             web_peek,

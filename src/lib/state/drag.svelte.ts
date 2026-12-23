@@ -391,7 +391,8 @@ class DragController {
     if (kind === 'grid-cell') hit.cell = Number(t.dataset.cell);
     if (kind === 'folder') {
       const r = t.getBoundingClientRect();
-      hit.zone = t.dataset.zones === 'dual' && x > r.left + r.width / 2 ? 'attr' : 'move';
+      // Something from a web page only lands in the folder (it has no attributes to take on).
+      hit.zone = t.dataset.zones === 'dual' && this.source !== 'web' && x > r.left + r.width / 2 ? 'attr' : 'move';
       // Never offer dropping a folder into itself.
       if (this.items.some((i) => (i.kind === 'dir' && isWithin(hit.path!, i.path)) || hit.path === archiveRoot(i.path))) {
         this.hit = null;

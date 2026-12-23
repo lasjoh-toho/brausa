@@ -135,7 +135,7 @@
 <header data-tauri-drag-region class="toolbar" class:compact use:fit class:bare={!app.sidebarOpen} class:over={!!app.preview} class:light={accent?.light && app.previewUnderBar} style:--tint={accent?.color}>
   <!-- Above the sidebar: the menu button, the name and the settings. -->
   <div class="brand" data-tauri-drag-region>
-    <button class="gear" onclick={() => app.toggleSidebar()} title={app.sidebarOpen ? t('sidebar.hide') : t('toolbar.showSidebar')} aria-label={app.sidebarOpen ? t('sidebar.hide') : t('toolbar.showSidebar')}><Icon name="menu" size={15} /></button>
+    <button class="gear" onclick={() => app.toggleSidebar()} title={app.sidebarOpen ? t('sidebar.hide') : t('toolbar.showSidebar')} aria-label={app.sidebarOpen ? t('sidebar.hide') : t('toolbar.showSidebar')}><Icon name="menu" size={17} /></button>
     <!-- The sidebar's two sides share one place: the web (tabs, workspaces) and the machine (places, folders). -->
     <span class="sides" role="tablist" title={t('webpane.side.title')}>
       <button role="tab" class:on={app.sidebarOpen && web.side === 'machine'} aria-selected={web.side === 'machine'} onclick={() => side('machine')}>{t('webpane.side.machine')}</button>
@@ -144,7 +144,7 @@
     {#if app.backend.name === 'demo'}<span class="demo" title={t('sidebar.demoHint')}>Demo</span>{/if}
     <span class="grow" data-tauri-drag-region></span>
     <button class="gear" class:on={app.sidebarOpen && web.side === 'settings'} class:dot={!!updates.available} title={t('settings.title')} aria-label={t('settings.title')} aria-pressed={app.sidebarOpen && web.side === 'settings'} onclick={() => web.toggleSettings()}>
-      <Icon name="gear" size={14} />
+      <Icon name="gear" size={16} />
     </button>
   </div>
   <div class="nav">
@@ -211,7 +211,7 @@
   <CoverExit />
 
   <button class="btn icon apps-btn" class:on={launcher.open} onclick={() => launcher.toggle()} title={t('launcher.toggle')} aria-label={t('apps.title')}>
-    <AppGlyph size={18} />
+    <AppGlyph size={21} />
   </button>
 
   <div class="seg" role="tablist">
@@ -229,7 +229,7 @@
         role="tab"
         aria-selected={app.view === v.id}
       >
-        <Icon name={v.icon} size={18} />
+        <Icon name={v.icon} size={21} />
       </button>
     {/each}
   </div>
@@ -242,16 +242,12 @@
   {/if}
 
   {#if app.view !== 'board' && app.view !== 'start'}
-    <div class="seg mode" role="radiogroup" aria-label={t('toolbar.mode')}>
-      <button class="btn" class:on={!app.recursive} role="radio" aria-checked={!app.recursive} onclick={() => app.recursive && app.setRecursive(false)} title={t('toolbar.modeFolderHint')}>
-        <Icon name="folder" size={17} /><span class="lbl">{t('toolbar.modeFolder')}</span>
-      </button>
-      <button class="btn" class:on={app.recursive} role="radio" aria-checked={app.recursive} onclick={() => !app.recursive && app.setRecursive(true)} title={t('toolbar.streamHint')}>
-        <Icon name="stream" size={17} /><span class="lbl">{t('toolbar.modeFlat')}</span>
-      </button>
-    </div>
+    <!-- One switch: on = every file of the subfolders in one flat list. -->
+    <button class="btn mode flat" class:on={app.recursive} aria-pressed={app.recursive} onclick={() => app.setRecursive(!app.recursive)} title={t('toolbar.streamHint')}>
+      <Icon name="stream" size={19} /><span class="lbl">{t('toolbar.modeFlat')}</span>
+    </button>
     <label class="btn types" class:on={!!app.typeFilter || (app.showSystem && app.systemAllowed) || app.contentSearch || app.noDupes} title={t('toolbar.typeHint')}>
-      <span class="icon-only"><Icon name={app.contentSearch ? 'search' : 'filter'} size={13} /></span>
+      <span class="icon-only"><Icon name={app.contentSearch ? 'search' : 'filter'} size={16} /></span>
       {#if app.contentSearch}
         <span class="lbl two">{t('toolbar.searchIn')}<br />{t('toolbar.inDocuments')}{app.typeFilter ? ` · ${typeLabel}` : ''}</span>
       {:else}
@@ -295,7 +291,7 @@
         class="btn icon"
         onclick={() => app.setSort(app.sort, !app.desc)}
         title={app.desc ? t('toolbar.descending') : t('toolbar.ascending')}
-        aria-label={t('toolbar.sortDirection')}><Icon name={app.desc ? 'sortDown' : 'sortUp'} size={14} /></button
+        aria-label={t('toolbar.sortDirection')}><Icon name={app.desc ? 'sortDown' : 'sortUp'} size={17} /></button
       >
     </div>
 
@@ -326,7 +322,7 @@
     title={t('toolbar.webHint')}
     aria-label={t('toolbar.web')}
   >
-    <Icon name="globe" size={15} />
+    <Icon name="globe" size={19} />
   </button>
   <button
     class="btn icon"
@@ -336,7 +332,7 @@
     title={app.view === 'board' ? t('toolbar.projectFiles') : t('toolbar.paneHint')}
     aria-label={t('toolbar.pane')}
   >
-    <Icon name="split" size={15} />
+    <Icon name="split" size={19} />
   </button>
   <button
     class="btn icon drop-trigger"
@@ -348,10 +344,10 @@
     title={t('toolbar.dropHint')}
     aria-label={t('toolbar.drop')}
   >
-    <Icon name="dropIn" size={16} />
+    <Icon name="dropIn" size={20} />
   </button>
   <button class="btn icon" class:on={!!app.tagSource} onclick={() => app.openTags()} title={t('toolbar.tagHint')} aria-label={t('toolbar.tags')}>
-    <Icon name="tag" size={15} />
+    <Icon name="tag" size={19} />
   </button>
 </header>
 
@@ -399,7 +395,7 @@
     z-index: 30;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     height: var(--toolbar-h);
     padding: 0 8px;
     border-bottom: 1px solid var(--line);
@@ -446,9 +442,21 @@
   }
   .nav {
     display: flex;
+    margin-left: -4px;
   }
+  /* Larger symbols, closer together. */
   .icon {
-    padding: 0 6px;
+    padding: 0 3px;
+  }
+  .toolbar .seg[role='tablist'] :global(.btn) {
+    padding: 0 4px;
+  }
+  .flat {
+    padding: 0 8px 0 5px;
+  }
+  .flat.on {
+    color: var(--accent);
+    background: var(--accent-soft);
   }
   .crumbs {
     flex: 1;
@@ -576,7 +584,7 @@
     font-size: 11px;
     color: var(--fg-faint);
   }
-  .mode .btn {
+  .mode {
     gap: 5px;
   }
   /* macOS: without the sidebar the window buttons sit over the toolbar. */
@@ -587,7 +595,7 @@
     gap: 2px;
     height: 100%;
     margin-left: -8px;
-    padding: 0 6px 0 8px;
+    padding: 0 0 0 4px;
     font-weight: 650;
     letter-spacing: -0.02em;
     font-size: 15px;
@@ -595,7 +603,7 @@
   .sides {
     display: inline-flex;
     gap: 1px;
-    margin-left: 4px;
+    margin: 0 2px;
     padding: 2px;
     border-radius: 8px;
     box-shadow: inset 0 0 0 1px var(--line);
@@ -616,7 +624,7 @@
     position: relative;
     display: grid;
     place-items: center;
-    width: 26px;
+    width: 24px;
     height: 26px;
     border-radius: 6px;
     color: var(--fg-faint);
@@ -660,7 +668,7 @@
     color: #fff;
   }
   .apps-btn {
-    padding: 0 4px;
+    padding: 0 3px;
   }
   .apps-btn.on {
     box-shadow: inset 0 0 0 1.5px var(--accent);

@@ -368,8 +368,10 @@ export interface Backend {
   /** Save the pictures of the shown page into `dir` (each only once); returns how many. */
   webCollectImages(dir: string, min: number, exts: string[]): Promise<number>;
   /** Scroll position of the page and whether text is marked in it. */
-  webPeek(): Promise<{ y: number; sel: boolean; drag: WebDrag | null }>;
+  webPeek(): Promise<{ y: number; user?: boolean; sel: boolean; drag: WebDrag | null }>;
   /** Downloads a picture dragged out of the web panel into `dir`; returns its path. */
+  /** A snippet dragged out of the web panel onto a folder: a new text file there (its path). */
+  webSaveText(dir: string, name: string, text: string): Promise<string>;
   webFetchImage(url: string, dir: string): Promise<string>;
   /** Find in the page of the web panel (dir 1/-1 steps, 0 starts over); n = -1: the page cannot be searched. */
   webFind(query: string, dir: number): Promise<{ n: number; i: number }>;

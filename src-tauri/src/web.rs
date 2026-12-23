@@ -196,7 +196,8 @@ const SAVE_PAGE: &str = r#"(() => {
 const IMAGES: &str = "JSON.stringify([...new Set([...document.images].filter(i => i.naturalWidth >= MIN && i.naturalHeight >= MIN).map(i => i.currentSrc || i.src).filter(u => /^https?:/.test(u)))])";
 
 /// Scroll position and whether text is marked (the panel hides its bars and offers "send").
-const PEEK: &str = "JSON.stringify({y: Math.round(scrollY), sel: String(getSelection()).trim().length > 0, drag: window.__brausaDrag || null})";
+/// `user`: the reader scrolled just now (the page scrolling itself does not hide the bars).
+const PEEK: &str = "JSON.stringify({y: Math.round(scrollY), user: Date.now() - (window.__brausaInput || 0) < 1000, sel: String(getSelection()).trim().length > 0, drag: window.__brausaDrag || null})";
 
 fn token() -> String {
     let t = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
@@ -473,6 +474,14 @@ impl Web {
     }
 }
 
+/// Saves a snippet dragged out of a page as a new text file `name` in `dir` (never over another file).
+pub fn save_text(dir: &Path, name: &str, text: &str) -> Result<PathBuf, String> {
+    fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let path = free_path(dir, &safe_name(name));
+    fs::write(&path, text).map_err(|e| e.to_string())?;
+    Ok(path)
+}
+
 /// Downloads one picture into `dir` (any format when `exts` is empty); returns its path.
 pub fn fetch_image(agent: &ureq::Agent, u: &str, dir: &Path, exts: &[String]) -> Option<PathBuf> {
     let resp = agent.get(u).call().ok()?;
@@ -734,5 +743,16 @@ mod tests {
         assert_eq!(safe_name("..."), "download");
         assert!(allowed(&Url::parse("https://example.org").unwrap()));
         assert!(!allowed(&Url::parse("file:///etc/passwd").unwrap()));
+    }
+
+    #[test]
+    fn snippets_become_new_files() {
+        let tmp = std::env::temp_dir().join(format!("brausa-snip-{}", token()));
+        let a = save_text(&tmp, "Ein: Zitat?.md", "> Hallo").unwrap();
+        assert_eq!(a.file_name().unwrap(), "Ein_ Zitat_.md");
+        let b = save_text(&tmp, "Ein: Zitat?.md", "> Noch eins").unwrap();
+        assert_eq!(b.file_name().unwrap(), "Ein_ Zitat_ (2).md");
+        assert_eq!(fs::read_to_string(&a).unwrap(), "> Hallo");
+        let _ = fs::remove_dir_all(tmp);
     }
 }

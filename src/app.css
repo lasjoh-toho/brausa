@@ -129,7 +129,7 @@ body.dragging * {
 
 /* macOS overlay title bar: keep the traffic lights clear of the sidebar. */
 :root[data-platform='mac'] .brand {
-  padding-left: 76px !important;
+  padding-left: 72px !important;
 }
 
 button {

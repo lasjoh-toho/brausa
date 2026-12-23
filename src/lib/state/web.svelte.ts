@@ -14,7 +14,7 @@ import type { WebBounds, WebDrag, WebEvent } from '../backend/types';
 import { drag, type DropHit } from './drag.svelte';
 import type { Entry } from '../core/types';
 import type { NoteCard } from '../core/map';
-import { addVisit, setTitle, toggleBookmark, toUrl, type WebLibrary, type WebPage } from '../core/web';
+import { addVisit, setTitle, snippetFile, toggleBookmark, toUrl, type WebLibrary, type WebPage } from '../core/web';
 import { addHidden, clearHidden, hiddenOn, keepable, newSpaceId, siteOf, sleepers, type HiddenRules, type TabLike, type WebSpace } from '../core/webtabs';
 
 export { toUrl };
@@ -328,7 +328,7 @@ class WebState {
     }
     if (e.kind === 'tabs') return this.showTabs(true);
     if (e.kind === 'nav') {
-      if (e.url !== this.url) this.title = '';
+      if (e.url !== this.url) ((this.title = ''), (this.barsHidden = false));
       this.url = e.url;
       this.loading = e.loading;
       store.set('webUrl', e.url);
@@ -523,7 +523,8 @@ class WebState {
       if (p.drag && p.drag.id !== this.dragId) this.followDrag(p.drag);
       const dy = p.y - this.lastY;
       if (p.y < 40) this.barsHidden = false;
-      else if (dy > 12) this.barsHidden = true;
+      // Only when the reader scrolls: a page that scrolls itself (TiddlyWiki on start) keeps the bars.
+      else if (dy > 12 && p.user !== false) this.barsHidden = true;
       else if (dy < -12) this.barsHidden = false;
       this.lastY = p.y;
     }, 150);
@@ -550,7 +551,7 @@ class WebState {
   private async followDrag(first: WebDrag) {
     this.dragId = first.id;
     const p = this.dragPayload(first);
-    drag.webEnter(p.items, p.data, first.kind === 'image' ? null : ['board', 'project', 'notes', 'kanban', 'wiki'], p.title);
+    drag.webEnter(p.items, p.data, first.kind === 'image' ? null : ['board', 'project', 'notes', 'kanban', 'wiki', 'folder', 'crumb', 'canvas'], p.title);
     let d: WebDrag | null = first;
     const at = (d: WebDrag) => ({ x: (this.rect?.x ?? 0) + d.x, y: (this.rect?.y ?? 0) + d.y });
     while (d && d.id === first.id && d.down) {
@@ -565,20 +566,34 @@ class WebState {
     await drag.webDrop(q.x, q.y, (hit) => this.resolveDrop(d!, hit));
   }
 
-  /** A picture is downloaded only when it is dropped: into the folder it lands on, else the project's (or Downloads). */
+  /** Where a drop on `hit` saves a file: the folder it lands on, the project's own folder, else the project's (or the current) folder. */
+  private dropDir(hit: DropHit): string | null {
+    if ((hit.kind === 'folder' || hit.kind === 'crumb') && hit.path) return hit.path;
+    if (hit.kind === 'project') return app.projects.find((x) => x.id === hit.key)?.folders[0] ?? this.target();
+    if (hit.kind === 'canvas' && !app.project) return app.funnel ?? app.cwd;
+    return this.target();
+  }
+
+  /** A picture is downloaded only when it is dropped; a snippet dropped on a folder becomes a Markdown file there. */
   private async resolveDrop(d: WebDrag, hit: DropHit): Promise<{ items: Entry[]; data?: unknown } | null> {
     const p = this.dragPayload(d);
-    if (d.kind !== 'image') return p;
-    const dir = (hit.kind === 'folder' || hit.kind === 'crumb') && hit.path ? hit.path : this.target();
+    const onFolder = hit.kind === 'folder' || hit.kind === 'crumb' || hit.kind === 'canvas';
+    if (d.kind !== 'image' && !onFolder) return p;
+    const dir = this.dropDir(hit);
     if (!dir) {
       app.toast(t('web.noFolder'), true);
       return null;
     }
-    const path = await app.backend.webFetchImage(d.src!, dir);
+    let path: string;
+    if (d.kind === 'image') path = await app.backend.webFetchImage(d.src!, dir);
+    else {
+      const f = snippetFile({ kind: d.kind, text: d.text, href: d.href, url: d.url, title: d.title });
+      path = await app.backend.webSaveText(dir, f.name, f.text);
+    }
     const items = await app.backend.entries([path]);
-    if (hit.kind === 'folder' || hit.kind === 'crumb') {
+    if (hit.kind !== 'project' && !(hit.kind === 'canvas' && app.project)) {
       // Already where it was dropped.
-      app.toast(t('web.downloaded', { name: basename(path), folder: basename(dir) }));
+      app.toast(t(d.kind === 'image' ? 'web.downloaded' : 'web.snippetSaved', { name: basename(path), folder: basename(dir) }));
       await app.refresh(true);
       return null;
     }

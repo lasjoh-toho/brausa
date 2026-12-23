@@ -319,6 +319,10 @@ export class TauriBackend implements Backend {
     return invoke<{ y: number; sel: boolean; drag: WebDrag | null }>('web_peek');
   }
 
+  webSaveText(dir: string, name: string, text: string) {
+    return invoke<string>('web_save_text', { dir, name, text });
+  }
+
   webFetchImage(url: string, dir: string) {
     return invoke<string>('web_fetch_image', { url, dir });
   }
