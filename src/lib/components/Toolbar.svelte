@@ -442,6 +442,7 @@
   }
   .nav {
     display: flex;
+    margin-left: -4px;
   }
   /* Larger symbols, closer together. */
   .icon {
@@ -594,7 +595,7 @@
     gap: 2px;
     height: 100%;
     margin-left: -8px;
-    padding: 0 6px 0 8px;
+    padding: 0 0 0 4px;
     font-weight: 650;
     letter-spacing: -0.02em;
     font-size: 15px;
@@ -602,7 +603,7 @@
   .sides {
     display: inline-flex;
     gap: 1px;
-    margin-left: 4px;
+    margin: 0 2px;
     padding: 2px;
     border-radius: 8px;
     box-shadow: inset 0 0 0 1px var(--line);
@@ -623,7 +624,7 @@
     position: relative;
     display: grid;
     place-items: center;
-    width: 26px;
+    width: 24px;
     height: 26px;
     border-radius: 6px;
     color: var(--fg-faint);
