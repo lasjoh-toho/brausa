@@ -52,6 +52,20 @@
     },
     true
   );
+  // When the reader last scrolled (wheel, touch, keys): brausa hides its bars only then,
+  // not when the page scrolls itself (TiddlyWiki does on start and when it opens a tiddler).
+  const input = () => (window.__brausaInput = Date.now());
+  for (const k of ['wheel', 'touchmove']) addEventListener(k, input, { capture: true, passive: true });
+  const SCROLL_KEYS = /^(PageDown|PageUp|ArrowDown|ArrowUp|Home|End| )$/;
+  addEventListener(
+    'keydown',
+    (e) => {
+      const t = e.target;
+      const typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+      if (!typing && SCROLL_KEYS.test(e.key)) input();
+    },
+    { capture: true, passive: true }
+  );
   const orig = window.open;
   window.open = function (url, name, features) {
     if (url && ask(String(url))) return null;

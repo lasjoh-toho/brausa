@@ -12,6 +12,7 @@ export const de = {
   wikiSaveFailed: 'Wiki nicht gespeichert: {error}',
   downloadFailed: 'Download fehlgeschlagen',
   downloaded: 'Heruntergeladen: {name} → {folder}',
+  snippetSaved: 'Gesichert: {name} → {folder}',
   noProject: 'Erst ein Projekt öffnen oder anlegen: Karten gehören auf seine Map.',
   clippedQuote: 'Markierung auf die Map von „{project}“ gelegt',
   clippedPage: 'Seite als Karte auf die Map von „{project}“ gelegt'
@@ -30,6 +31,7 @@ export const en: typeof de = {
   wikiSaveFailed: 'Wiki not saved: {error}',
   downloadFailed: 'Download failed',
   downloaded: 'Downloaded: {name} → {folder}',
+  snippetSaved: 'Saved: {name} → {folder}',
   noProject: 'Open or create a project first: cards live on its map.',
   clippedQuote: 'Selection placed on the map of “{project}”',
   clippedPage: 'Page placed as a card on the map of “{project}”'

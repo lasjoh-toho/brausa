@@ -60,3 +60,16 @@ export function filterPages(list: WebPage[], q: string): WebPage[] {
 export function shortUrl(url: string): string {
   return url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '');
 }
+
+/** What a snippet dragged out of a page becomes when it lands on a folder: a Markdown file
+ *  named after its first words, the text quoted, with a link back to the page. */
+export function snippetFile(d: { kind: 'text' | 'link'; text?: string; href?: string; url: string; title: string }): { name: string; text: string } {
+  const body = (d.kind === 'link' ? d.text || d.href || '' : d.text || '').trim();
+  const words = body.replace(/\s+/g, ' ').slice(0, 60).trim();
+  const cut = words.length === 60 && words.includes(' ') ? words.slice(0, words.lastIndexOf(' ')) : words;
+  const name = (cut || d.title || 'Ausschnitt').replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim() + '.md';
+  const source = `[${(d.title || d.url).replace(/[[\]]/g, '')}](${d.url})`;
+  if (d.kind === 'link') return { name, text: `[${body.replace(/[[\]]/g, '')}](${d.href})\n\n${source}\n` };
+  const quote = body.split('\n').map((l) => `> ${l}`.trimEnd()).join('\n');
+  return { name, text: `${quote}\n\n${source}\n` };
+}

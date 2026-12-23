@@ -7,6 +7,8 @@
   let st = null;
   const pick = (t) => {
     const el = t && t.nodeType === 1 ? t : t && t.parentElement;
+    // The page drags this itself (e.g. TiddlyWiki's links to tiddlers, sortable lists): leave it alone.
+    if (el && el.closest('[draggable="true"]')) return null;
     const img = el && el.closest('img');
     const a = el && el.closest('a[href]');
     const sel = getSelection();
